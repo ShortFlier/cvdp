@@ -28,8 +28,8 @@ NAMESPACE_DP_BEGIN
 */
 struct DetectRes
 {
-	cv::Rect boxs;
-	float scores;
+	cv::Rect box;
+	float score;
 };
 /*
 	单个分割结果
@@ -38,9 +38,9 @@ struct DetectRes
 	masks：分割掩膜，大小为对应box区域的大小
 */
 struct SegmentRes {
-	cv::Rect boxs;
-	float scores;
-	cv::Mat masks;//Mask为box区域的掩膜
+	cv::Rect box;
+	float score;
+	cv::Mat mask;//mask为box区域的掩膜
 };
 template<typename Result>
 class ResultBatch : public std::vector<std::vector<Result>> {

@@ -22,9 +22,19 @@
 
 NAMESPACE_DP_BEGIN
 /*
+	单个OBB检测结果
+	box：旋转矩形检测框
+	score：检测分数
+*/
+struct OBBRes
+{
+	cv::RotatedRect box;
+	float score;
+};
+/*
 	单个检测结果
-	boxs：检测框坐标
-	scores：检测分数
+	box：检测框
+	score：检测分数
 */
 struct DetectRes
 {
@@ -33,9 +43,9 @@ struct DetectRes
 };
 /*
 	单个分割结果
-	boxs：检测框坐标
-	scores：检测分数
-	masks：分割掩膜，大小为对应box区域的大小
+	box：检测框
+	score：检测分数
+	mask：分割掩膜，大小为对应box区域的大小
 */
 struct SegmentRes {
 	cv::Rect box;
@@ -84,7 +94,7 @@ public:
 // 结果按图像批次、类别、检测项组织
 using DetectResArray = ResultArray<DetectRes>;
 using SegmentResArray = ResultArray<SegmentRes>;
-
+using OBBResArray = ResultArray<OBBRes>;
 
 //张量名称、形状信息
 struct TensorInfo{
@@ -361,6 +371,12 @@ template<typename _ModelLoader,
 	typename _Runner,
 	typename _Parser>
 using DPDetector = _DPBase<_ModelLoader, _Preprocessor, _Runner, _Parser, DetectResArray>;
+
+template<typename _ModelLoader,
+	typename _Preprocessor,
+	typename _Runner,
+	typename _Parser>
+using DPOBBDetector = _DPBase<_ModelLoader, _Preprocessor, _Runner, _Parser, OBBResArray>;
 
 template<typename _ModelLoader,
 	typename _Preprocessor,

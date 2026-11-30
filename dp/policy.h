@@ -23,6 +23,64 @@ struct BoxCandidateGroup {
 	std::vector<BoxCandidate> members;
 };
 
+struct RotatedBoxCandidate {
+	cv::RotatedRect box;
+	float score;
+	int predictionIndex;
+};
+
+class RotatedNmsPolicy {
+public:
+	std::vector<RotatedBoxCandidate> apply(const std::vector<RotatedBoxCandidate>& candidates,
+										   float scoreThreshold,
+										   float iouThreshold) const {
+		std::vector<int> order;
+		for (size_t i = 0; i < candidates.size(); ++i) {
+			if (candidates[i].score > scoreThreshold) {
+				order.push_back(static_cast<int>(i));
+			}
+		}
+		std::stable_sort(order.begin(), order.end(), [&candidates](int lhs, int rhs) {
+			return candidates[lhs].score > candidates[rhs].score;
+		});
+
+		std::vector<RotatedBoxCandidate> selected;
+		for (int index : order) {
+			bool suppressed = false;
+			for (const auto& kept : selected) {
+				if (intersectionOverUnion(candidates[index].box, kept.box) > iouThreshold) {
+					suppressed = true;
+					break;
+				}
+			}
+			if (!suppressed) {
+				selected.push_back(candidates[index]);
+			}
+		}
+		return selected;
+	}
+
+private:
+	static double intersectionOverUnion(const cv::RotatedRect& lhs, const cv::RotatedRect& rhs) {
+		const double lhsArea = static_cast<double>(lhs.size.width) * lhs.size.height;
+		const double rhsArea = static_cast<double>(rhs.size.width) * rhs.size.height;
+		if (lhsArea <= 0.0 || rhsArea <= 0.0) {
+			return 0.0;
+		}
+		std::vector<cv::Point2f> intersection;
+		const int intersectionType = cv::rotatedRectangleIntersection(lhs, rhs, intersection);
+		double intersectionArea = 0.0;
+		if (intersectionType == cv::INTERSECT_FULL) {
+			intersectionArea = std::min(lhsArea, rhsArea);
+		} else if (intersectionType == cv::INTERSECT_PARTIAL && intersection.size() >= 3) {
+			intersectionArea = std::abs(cv::contourArea(intersection));
+		}
+		intersectionArea = std::min(intersectionArea, std::min(lhsArea, rhsArea));
+		const double unionArea = lhsArea + rhsArea - intersectionArea;
+		return unionArea > 0.0 ? intersectionArea / unionArea : 0.0;
+	}
+};
+
 
 //非极大值抑制
 class NmsPolicy {

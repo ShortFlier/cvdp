@@ -19,13 +19,53 @@ public:
 				std::vector<std::vector<BoxCandidate>>& candidates,
 				const cv::Size& boxBounds = cv::Size(),
 				int maskCoefficientCount = 0) const {
+		return decodeCandidates(output, batchIndex, classNum, scoreThresholds, candidates,
+			maskCoefficientCount, [&boxBounds](float cx, float cy, float width, float height, int,
+											   cv::Rect& box) {
+				box = rect(cx, cy, width, height);
+				if (boxBounds.width > 0 && boxBounds.height > 0) {
+					box = rectValidate(box, boxBounds);
+					return !box.empty();
+				}
+				return true;
+			});
+	}
+
+	bool decodeRotated(const Tensor& output,
+					   int batchIndex,
+					   int classNum,
+					   const std::vector<float>& scoreThresholds,
+					   std::vector<std::vector<RotatedBoxCandidate>>& candidates) const {
+		return decodeCandidates(output, batchIndex, classNum, scoreThresholds, candidates, 1,
+			[&output, batchIndex, classNum](float cx, float cy, float width, float height,
+											int predictionIndex, cv::RotatedRect& box) {
+				const float angle = *output.tensor.ptr<float>(batchIndex, 4 + classNum, predictionIndex);
+				if (!std::isfinite(cx) || !std::isfinite(cy) || !std::isfinite(width)
+					|| !std::isfinite(height) || !std::isfinite(angle) || width <= 0 || height <= 0) {
+					return false;
+				}
+				box = cv::RotatedRect(cv::Point2f(cx, cy), cv::Size2f(width, height),
+					angle * static_cast<float>(180.0 / CV_PI));
+				return true;
+			});
+	}
+
+private:
+	template<typename Candidate, typename MakeBox>
+	bool decodeCandidates(const Tensor& output,
+						  int batchIndex,
+						  int classNum,
+						  const std::vector<float>& scoreThresholds,
+						  std::vector<std::vector<Candidate>>& candidates,
+						  int extraChannels,
+						  MakeBox makeBox) const {
 		candidates.clear();
 		if (output.info.shape.size() != 3) {
 			log_error("YOLOv8预测信息张量维度应为3, 当前为{0}", output.info.shape.size());
 			return false;
 		}
 
-		const int predictedClassNum = static_cast<int>(output.info.shape[1]) - 4 - maskCoefficientCount;
+		const int predictedClassNum = static_cast<int>(output.info.shape[1]) - 4 - extraChannels;
 		if (predictedClassNum != classNum) {
 			log_error("YOLOv8模型类别数与传入类别数不一致: 模型为{0}, 传入为{1}",
 				predictedClassNum, classNum);
@@ -40,12 +80,9 @@ public:
 			const float cy = *output.tensor.ptr<float>(batchIndex, 1, predictionIndex);
 			const float width = *output.tensor.ptr<float>(batchIndex, 2, predictionIndex);
 			const float height = *output.tensor.ptr<float>(batchIndex, 3, predictionIndex);
-			cv::Rect box = rect(cx, cy, width, height);
-			if (boxBounds.width > 0 && boxBounds.height > 0) {
-				box = rectValidate(box, boxBounds);
-				if (box.empty()) {
-					continue;
-				}
+			decltype(Candidate::box) box;
+			if (!makeBox(cx, cy, width, height, predictionIndex, box)) {
+				continue;
 			}
 
 			for (int classIndex = 0; classIndex < classNum; ++classIndex) {
@@ -58,6 +95,70 @@ public:
 
 		return true;
 	}
+};
+
+template<typename _ParseImpl>
+class Yolov8OBBLetterBoxResultParser : public ParserBase<
+	Yolov8OBBLetterBoxResultParser<_ParseImpl>, _ParseImpl, OBBResArray> {
+public:
+	OBBResArray parse(const std::vector<Tensor>& outputs,
+					  const _ParseImpl& letterboxParseImpl,
+					  int classNum,
+					  const std::vector<float>& scoreThresholds) {
+		if (outputs.size() != 1 || outputs[0].info.shape.size() != 3) {
+			log_error("YOLOv8 OBB需要一个三维输出张量");
+			return {};
+		}
+		const auto& output = outputs[0];
+		if (output.tensor.dims != 3 || output.tensor.type() != CV_32F
+			|| output.info.shape[0] <= 0 || output.info.shape[1] <= 0 || output.info.shape[2] <= 0
+			|| output.info.shape[0] != output.tensor.size[0]
+			|| output.info.shape[1] != output.tensor.size[1]
+			|| output.info.shape[2] != output.tensor.size[2]) {
+			log_error("YOLOv8 OBB输出张量的形状或数据类型无效");
+			return {};
+		}
+		const int batch = static_cast<int>(output.info.shape[0]);
+		if (classNum <= 0 || scoreThresholds.size() < static_cast<size_t>(classNum)
+			|| batch < 0 || letterboxParseImpl.size() < static_cast<size_t>(batch)) {
+			log_error("YOLOv8 OBB类别、阈值或批次参数无效");
+			return {};
+		}
+		OBBResArray results(batch);
+		Yolov8OutputDecoder decoder;
+		RotatedNmsPolicy nms;
+		for (int batchIndex = 0; batchIndex < batch; ++batchIndex) {
+			const auto& params = letterboxParseImpl[batchIndex].params();
+			if (!std::isfinite(params[0]) || !std::isfinite(params[1])
+				|| !std::isfinite(params[2]) || !std::isfinite(params[3])
+				|| params[0] <= 0 || params[1] <= 0 || params[0] != params[1]) {
+				log_error("YOLOv8 OBB仅支持等比例letterbox缩放");
+				return {};
+			}
+			std::vector<std::vector<RotatedBoxCandidate>> candidates;
+			if (!decoder.decodeRotated(output, batchIndex, classNum, scoreThresholds, candidates)) {
+				return {};
+			}
+			ResultBatch<OBBRes> classResults(classNum);
+			for (int classIndex = 0; classIndex < classNum; ++classIndex) {
+				const float iouThreshold = classIndex < static_cast<int>(iouThresholds.size())
+					? iouThresholds[classIndex] : DP_DEFAULT_IOU_THRESHOLD;
+				const auto selected = nms.apply(candidates[classIndex], scoreThresholds[classIndex], iouThreshold);
+				for (const auto& candidate : selected) {
+					cv::RotatedRect box = candidate.box;
+					box.center.x = static_cast<float>((box.center.x - params[2]) / params[0]);
+					box.center.y = static_cast<float>((box.center.y - params[3]) / params[1]);
+					box.size.width = static_cast<float>(box.size.width / params[0]);
+					box.size.height = static_cast<float>(box.size.height / params[1]);
+					classResults[classIndex].push_back({ box, candidate.score });
+				}
+			}
+			results[batchIndex] = std::move(classResults);
+		}
+		return results;
+	}
+
+	std::vector<float> iouThresholds;
 };
 
 template<typename _ParseImpl, typename _OutputPolicy = NmsPolicy>
@@ -360,6 +461,7 @@ public:
 	using Preprocessor = LetterBoxPreprocessor<Box, index>;
 	using DetectParser = Yolov8DetectLetterBoxResultParser<LetterBoxParseImpl<Box>, _OutputPolicy>;
 	using SegmentParser = Yolov8SegmentLetterBoxResultParser<LetterBoxParseImpl<Box>, _OutputPolicy>;
+	using OBBParser = Yolov8OBBLetterBoxResultParser<LetterBoxParseImpl<Box>>;
 };
 
 using SimpleLetterBoxConfig = LetterBoxConfig<true, false, false, 32, true, 0>;
@@ -431,13 +533,30 @@ public:
 
 };
 
-using yolov8OnnxDetector = Yolov8OnnxDPImpl<DPDetector< OnnxLoader, typename SimpleLetterBoxConfig::Preprocessor, OnnxRunner, typename SimpleLetterBoxConfig::DetectParser>>;
+/*
+适用yolov8检测模型，使用NMS(非极大值抑制)处理检测框
+*/
+using Yolov8OnnxDetector = Yolov8OnnxDPImpl<DPDetector< OnnxLoader, typename SimpleLetterBoxConfig::Preprocessor, OnnxRunner, typename SimpleLetterBoxConfig::DetectParser>>;
 
-using yolov8OnnxSegmenter = Yolov8OnnxDPImpl<DPSegmentor< OnnxLoader, typename SimpleLetterBoxConfig::Preprocessor, OnnxRunner, typename SimpleLetterBoxConfig::SegmentParser>>;
+/*
+适用yolov8旋转框检测模型，使用NMS(非极大值抑制)处理
+*/
+using Yolov8OnnxOBBDetector = Yolov8OnnxDPImpl<DPOBBDetector<OnnxLoader, typename SimpleLetterBoxConfig::Preprocessor, OnnxRunner, typename SimpleLetterBoxConfig::OBBParser>>;
 
-using yolov8OnnxNmmDetector = Yolov8OnnxDPImpl<DPDetector< OnnxLoader, typename SimpleNmmLetterBoxConfig::Preprocessor, OnnxRunner, typename SimpleNmmLetterBoxConfig::DetectParser>>;
+/*
+适用yolov8实例分割模型，使用NMS(非极大值抑制)处理检测框
+*/
+using Yolov8OnnxSegmenter = Yolov8OnnxDPImpl<DPSegmentor< OnnxLoader, typename SimpleLetterBoxConfig::Preprocessor, OnnxRunner, typename SimpleLetterBoxConfig::SegmentParser>>;
 
-using yolov8OnnxNmmSegmenter = Yolov8OnnxDPImpl<DPSegmentor< OnnxLoader, typename SimpleNmmLetterBoxConfig::Preprocessor, OnnxRunner, typename SimpleNmmLetterBoxConfig::SegmentParser>>;
+/*
+适用yolov8检测模型，使用NMM(非极大值合并)处理检测框
+*/
+using Yolov8OnnxNmmDetector = Yolov8OnnxDPImpl<DPDetector< OnnxLoader, typename SimpleNmmLetterBoxConfig::Preprocessor, OnnxRunner, typename SimpleNmmLetterBoxConfig::DetectParser>>;
+
+/*
+适用yolov8实例分割模型，使用NMM(非极大值合并)处理检测框
+*/
+using Yolov8OnnxNmmSegmenter = Yolov8OnnxDPImpl<DPSegmentor< OnnxLoader, typename SimpleNmmLetterBoxConfig::Preprocessor, OnnxRunner, typename SimpleNmmLetterBoxConfig::SegmentParser>>;
 
 
 NAMESPACE_DP_END

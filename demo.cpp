@@ -35,9 +35,33 @@ void showDetectRes(const std::vector<cv::Mat>& img, const DetectResArray& resArr
 
 			const auto& classRes = res.classAt(j);
 			for(const auto& detection : classRes) {
-				cv::rectangle(resImg, detection.boxs, color, 2);
+				cv::rectangle(resImg, detection.box, color, 2);
 			}
 
+		}
+
+		cv::namedWindow(windowName, cv::WINDOW_NORMAL);
+		cv::imshow(windowName, resImg);
+	}
+}
+
+/// 绘制旋转框检测结果
+void showObbDetectRes(const std::vector<cv::Mat>& img, const OBBResArray& resArr) {
+	log_info("obb detect result batch: {0}", resArr.size());
+	for (int i = 0; i < img.size(); ++i) {
+		std::string windowName = "obb_batch_" + std::to_string(i);
+		cv::Mat resImg = img[i].clone();
+
+		const auto& res = resArr.batchAt(i);
+		for (int j = 0; j < res.size(); ++j) {
+			auto color = randomColor(j);
+			for (const auto& detection : res.classAt(j)) {
+				cv::Point2f vertices[4];
+				detection.box.points(vertices);
+				for (int k = 0; k < 4; ++k) {
+					cv::line(resImg, vertices[k], vertices[(k + 1) % 4], color, 2);
+				}
+			}
 		}
 
 		cv::namedWindow(windowName, cv::WINDOW_NORMAL);
@@ -60,9 +84,9 @@ void showSegmentRes(const std::vector<cv::Mat>& img, const SegmentResArray& resA
 
 			const auto& classRes = res.classAt(j);
 			for(const auto& detection : classRes) {
-				const cv::Mat& mask = detection.masks;
-				int roff=detection.boxs.y;
-				int coff=detection.boxs.x;
+				const cv::Mat& mask = detection.mask;
+				int roff=detection.box.y;
+				int coff=detection.box.x;
 				for(int r=0; r<mask.rows; ++r) {
 					for(int c=0; c<mask.cols; ++c) {
 						if(mask.at<uchar>(r, c) > (0.6*255)) {
@@ -71,7 +95,7 @@ void showSegmentRes(const std::vector<cv::Mat>& img, const SegmentResArray& resA
 						}
 					}
 				}
-				cv::rectangle(resImg, detection.boxs, color, 2);
+				cv::rectangle(resImg, detection.box, color, 2);
 			}
 
 		}
@@ -120,7 +144,7 @@ const int segmentClassNum=2;
 void testDetectorCPU() {
 	const char* modelPath = detectModelPath;
 
-	yolov8OnnxDetector detector(detectClassNum, std::vector<float>({ 0.25f }));
+	Yolov8OnnxDetector detector(detectClassNum, std::vector<float>({ 0.25f }));
 	detector.setIouThreshold(std::vector<float>(detectClassNum, 0.4));
 	//设置为使用CPU推理
 	detector._modelLoader.setDeviceType(OnnxLoader::DeviceType::CPU);
@@ -138,7 +162,7 @@ void testDetectorCPU() {
 
 void testSegmenterCPU() {
 	const char* modelPath = segmentModelPath;
-	yolov8OnnxSegmenter segmenter(segmentClassNum);
+	Yolov8OnnxSegmenter segmenter(segmentClassNum);
 	segmenter.setIouThreshold(std::vector<float>(segmentClassNum, 0.4));
 	//设置为使用CPU推理
 	segmenter.setDeviceType(OnnxLoader::DeviceType::CPU);
@@ -161,7 +185,7 @@ void testDetectorCUDA() {
 	
 	const char* modelPath = detectModelPath;
 
-	yolov8OnnxDetector detector(detectClassNum, std::vector<float>({ 0.25f }));
+	Yolov8OnnxDetector detector(detectClassNum, std::vector<float>({ 0.25f }));
 	detector.setIouThreshold(std::vector<float>(detectClassNum, 0.4));
 	detector.loadModel(modelPath);
 		cv::Mat img = cv::imread(imgPath, cv::IMREAD_COLOR);
@@ -176,7 +200,7 @@ void testDetectorCUDA() {
 void testSegmenterCUDA() {
 	
 	const char* modelPath = segmentModelPath;
-	yolov8OnnxSegmenter segmenter(segmentClassNum, std::vector<float>({ 0.5f, 0.5f }));
+	Yolov8OnnxSegmenter segmenter(segmentClassNum, std::vector<float>({ 0.5f, 0.5f }));
 	
 	segmenter.setIouThreshold(std::vector<float>(segmentClassNum, 0.4));
 
@@ -196,7 +220,7 @@ void testSegmenterCUDA() {
 void testSegmenterOpenVINO() {
 	
 	const char* modelPath = segmentModelPath;
-	yolov8OnnxSegmenter segmenter(segmentClassNum, std::vector<float>({ 0.5f, 0.5f }));
+	Yolov8OnnxSegmenter segmenter(segmentClassNum, std::vector<float>({ 0.5f, 0.5f }));
 	
 	segmenter.setIouThreshold(std::vector<float>(segmentClassNum, 0.4));
 	segmenter.setDeviceType(OnnxLoader::DeviceType::OpenVINO_CPU);
@@ -245,8 +269,8 @@ void compareDynAndSta(){
 	}
 
 	//初始化模型
-	yolov8OnnxSegmenter staticSegmenter(classNum);
-	yolov8OnnxSegmenter dynamicSegmenter(classNum);
+	Yolov8OnnxSegmenter staticSegmenter(classNum);
+	Yolov8OnnxSegmenter dynamicSegmenter(classNum);
 
 	staticSegmenter.setIouThreshold(std::vector<float>(classNum, 0.4));
 	dynamicSegmenter.setIouThreshold(std::vector<float>(classNum, 0.4));
@@ -305,7 +329,7 @@ void test(){
 
 	cv::Mat mat=cv::imread(imgPath, cv::IMREAD_COLOR);
 
-	yolov8OnnxSegmenter segmenter(classNum);
+	Yolov8OnnxSegmenter segmenter(classNum);
 	segmenter.setDeviceType(dp::OnnxLoader::CPU);
 	segmenter.setDynamicInputSize(size);
 	segmenter.loadModel(modelPath);
@@ -321,6 +345,21 @@ void test(){
 	segmenter.run({mat});
 }
 
+void testOBB(){
+	const char* modelPath=R"(model\obb1.onnx)";
+	const int classNum=1;
+	const char* imgPath=R"(test/obbimg.jpg)";
+
+	Yolov8OnnxOBBDetector obbD(classNum, {0.4});
+	obbD.setDeviceType(OnnxLoader::CPU);
+	obbD.loadModel(modelPath);
+	
+	cv::Mat src=cv::imread(imgPath);
+	auto res=obbD.run({src});
+
+	showObbDetectRes({src}, res);
+}
+
 int main()
 {
 	SetConsoleOutputCP(CP_UTF8);
@@ -329,13 +368,15 @@ int main()
 
 	//test();
 
-	testDetectorCPU();
-	testSegmenterCPU();
+	//testDetectorCPU();
+	//testSegmenterCPU();
 	//testDetectorCUDA();
 	//testSegmenterCUDA();
 	//testSegmenterOpenVINO();
 
 	//compareDynAndSta();
+
+	testOBB();
 
 	cv::waitKey();
 

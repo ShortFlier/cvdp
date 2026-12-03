@@ -3,6 +3,7 @@
 #include <opencv2/opencv.hpp>
 
 #include "log.h"
+#include "result.h"
 
 
 #include <chrono>
@@ -21,80 +22,6 @@
 #define NAMESPACE_DP_END };
 
 NAMESPACE_DP_BEGIN
-/*
-	单个OBB检测结果
-	box：旋转矩形检测框
-	score：检测分数
-*/
-struct OBBRes
-{
-	cv::RotatedRect box;
-	float score;
-};
-/*
-	单个检测结果
-	box：检测框
-	score：检测分数
-*/
-struct DetectRes
-{
-	cv::Rect box;
-	float score;
-};
-/*
-	单个分割结果
-	box：检测框
-	score：检测分数
-	mask：分割掩膜，大小为对应box区域的大小
-*/
-struct SegmentRes {
-	cv::Rect box;
-	float score;
-	cv::Mat mask;//mask为box区域的掩膜
-};
-template<typename Result>
-class ResultBatch : public std::vector<std::vector<Result>> {
-public:
-	using ClassResults = std::vector<Result>;
-	using std::vector<ClassResults>::vector;
-
-	ClassResults& classAt(int classIndex) {
-		return this->at(classIndex);
-	}
-
-	const ClassResults& classAt(int classIndex) const {
-		return this->at(classIndex);
-	}
-};
-
-template<typename Result>
-class ResultArray : public std::vector<ResultBatch<Result>> {
-public:
-	using Batch = ResultBatch<Result>;
-	using ClassResults = typename Batch::ClassResults;
-	using std::vector<Batch>::vector;
-
-	Batch& batchAt(int batchIndex) {
-		return this->at(batchIndex);
-	}
-
-	const Batch& batchAt(int batchIndex) const {
-		return this->at(batchIndex);
-	}
-
-	ClassResults& batchClassAt(int batchIndex, int classIndex) {
-		return batchAt(batchIndex).classAt(classIndex);
-	}
-
-	const ClassResults& batchClassAt(int batchIndex, int classIndex) const {
-		return batchAt(batchIndex).classAt(classIndex);
-	}
-};
-
-// 结果按图像批次、类别、检测项组织
-using DetectResArray = ResultArray<DetectRes>;
-using SegmentResArray = ResultArray<SegmentRes>;
-using OBBResArray = ResultArray<OBBRes>;
 
 //张量名称、形状信息
 struct TensorInfo{

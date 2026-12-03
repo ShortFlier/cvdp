@@ -68,16 +68,17 @@ flowchart LR
 
 `LetterBox` 负责缩放图像并填充到网络输入尺寸，同时保存 `[ratio_x, ratio_y, pad_x, pad_y]`，供解析器把坐标映射回原图。预处理参数通过模板参数固定，确保预处理器和解析器使用同一配置。
 
-当前 `SimpleLetterBoxConfig` 的配置为：保持宽高比、不放大、不开启自动形状、stride 为 32、居中填充，并使用模型的第 0 个输入。`LetterBoxPreprocessor` 默认填充色为 `(114, 114, 114)`、缩放因子为 `1/255`、交换 R/B 通道；转换后的图像由 OpenCV `blobFromImages` 组装成批量张量。
+当前公开 YOLOv8 流水线的配置为：保持宽高比、不放大、不开启自动形状、stride 为 32、居中填充，并使用模型的第 0 个输入。`LetterBoxPreprocessor` 默认填充色为 `(114, 114, 114)`、缩放因子为 `1/255`、交换 R/B 通道；转换后的图像由 OpenCV `blobFromImages` 组装成批量张量。
 
 对于动态尺寸输入，预处理器使用 `setDynamicInputSize` 指定的正宽高作为目标尺寸。固定输入尺寸则优先读取模型输入张量的空间维度。
 
 ### 4.3 YOLOv8 解析
 
+- `yolov8.h` 声明五个非模板的 ONNX 推理类，通过 PImpl 将流水线组合和 ONNX Runtime 依赖留在 `yolov8.cpp`。公共结果类型定义在 `result.h`，解析器定义在 `yolov8parser.h`；使用解析器自定义流水线时需显式包含内部组件头文件。
 - `Yolov8OutputDecoder` 将 YOLOv8 检测输出解码为按类别组织的轻量候选，保留原始预测索引。解码前会根据预测信息维度和掩膜系数数量校验模型类别数；与传入 `classNum` 不一致时记录错误并停止解析。`NmsPolicy` 和 `NmmPolicy` 在 `policy.h` 中实现结果输出策略。
 - 检测解析器要求一个输出张量，形状约定为 `[batch, 4 + classNum, predictionCount]`。解码后按类别应用输出策略，再将框映射回原图。
 - 分割解析器要求两个输出张量：检测与掩膜系数张量，以及原型掩膜张量。输出策略先筛选候选；之后只为最终候选组的成员预测计算掩膜。NMM 合并多个预测时，`OrMatPolicy` 接收每个原型分辨率掩膜及其位置框，构造能容纳全部位置框的联合框，并将掩膜直接逐像素 OR 到联合框内；不做阈值筛选，之后一次性映射到原图。
-- 默认 `SimpleLetterBoxConfig` 使用 OpenCV 硬 NMS。`SimpleNmmLetterBoxConfig` 使用 NMM：按分数降序选择种子，将与种子 IoU 大于阈值的候选归组，框坐标按分数加权平均，输出分数取组内最高分。可通过 `yolov8OnnxNmmDetector` 和 `yolov8OnnxNmmSegmenter` 使用 NMM；两类策略的 IoU 阈值通过 `setIouThreshold` 按类别配置，未设置项默认为 `DP_DEFAULT_IOU_THRESHOLD` (`0.4f`)。
+- 默认流水线使用 OpenCV 硬 NMS。NMM 流水线按分数降序选择种子，将与种子 IoU 大于阈值的候选归组，框坐标按分数加权平均，输出分数取组内最高分。可通过 `Yolov8OnnxNmmDetector` 和 `Yolov8OnnxNmmSegmenter` 使用 NMM；两类策略的 IoU 阈值通过 `setIouThreshold` 按类别配置，未设置项默认为 `DP_DEFAULT_IOU_THRESHOLD` (`0.4f`)。
 - 这两种解析器依赖上述 YOLOv8 输出布局和浮点数据。输出数量或布局不符合约定时，应使用匹配的解析器或实现新的 Parser。
 
 ## 5. 扩展约定

@@ -4,8 +4,6 @@
 
 #include "dputility.h"
 
-#include "windows.h"
-
 #include "log.h"
 
 #include "dp.h"
@@ -35,6 +33,10 @@ public:
 	
 
 	//设置使用推理设备
+	void setDeviceType(int deviceType){
+		_deviceType=deviceType;
+	}
+
 	void setDeviceType(DeviceType deviceType){
 		_deviceType=deviceType;
 	}
@@ -85,7 +87,7 @@ private:
 	Ort::Env env;
 	Ort::Session session;
 
-	DeviceType _deviceType;
+	int _deviceType;
 
 	//没有可以设备时，使用CPU推理
 	void setSessionOptions(Ort::SessionOptions& session_options);

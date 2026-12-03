@@ -1,7 +1,10 @@
 ﻿#include "yolov8.h"
+#include "yolov8parser.h"
+#include "onnx.h"
 
 #include "log.h"
 
+#include <windows.h>
 #include <random>
 #include <algorithm>
 #include <numeric>
@@ -147,7 +150,7 @@ void testDetectorCPU() {
 	Yolov8OnnxDetector detector(detectClassNum, std::vector<float>({ 0.25f }));
 	detector.setIouThreshold(std::vector<float>(detectClassNum, 0.4));
 	//设置为使用CPU推理
-	detector._modelLoader.setDeviceType(OnnxLoader::DeviceType::CPU);
+	detector.setDeviceType(DeviceType::CPU);
 	//detector.setCPUParams(2, 0);
 
 	detector.loadModel(modelPath);
@@ -165,7 +168,7 @@ void testSegmenterCPU() {
 	Yolov8OnnxSegmenter segmenter(segmentClassNum);
 	segmenter.setIouThreshold(std::vector<float>(segmentClassNum, 0.4));
 	//设置为使用CPU推理
-	segmenter.setDeviceType(OnnxLoader::DeviceType::CPU);
+	segmenter.setDeviceType(DeviceType::CPU);
 
 	segmenter.setDynamicInputSize(cv::Size(640, 640)); 
 
@@ -223,7 +226,7 @@ void testSegmenterOpenVINO() {
 	Yolov8OnnxSegmenter segmenter(segmentClassNum, std::vector<float>({ 0.5f, 0.5f }));
 	
 	segmenter.setIouThreshold(std::vector<float>(segmentClassNum, 0.4));
-	segmenter.setDeviceType(OnnxLoader::DeviceType::OpenVINO_CPU);
+	segmenter.setDeviceType(DeviceType::OpenVINO_CPU);
 	segmenter.setOpenVINOCPUParams(0, 1);
 
 	segmenter.loadModel(modelPath);
@@ -329,8 +332,11 @@ void test(){
 
 	cv::Mat mat=cv::imread(imgPath, cv::IMREAD_COLOR);
 
-	Yolov8OnnxSegmenter segmenter(classNum);
-	segmenter.setDeviceType(dp::OnnxLoader::CPU);
+	using Box = LetterBox<>;
+	using Preprocessor = LetterBoxPreprocessor<Box, 0>;
+	using Parser = Yolov8SegmentLetterBoxResultParser<LetterBoxParseImpl<Box>>;
+	DPSegmentor<OnnxLoader, Preprocessor, OnnxRunner, Parser> segmenter(classNum);
+	segmenter._modelLoader.setDeviceType(OnnxLoader::CPU);
 	segmenter.setDynamicInputSize(size);
 	segmenter.loadModel(modelPath);
 
@@ -351,13 +357,63 @@ void testOBB(){
 	const char* imgPath=R"(test/obbimg.jpg)";
 
 	Yolov8OnnxOBBDetector obbD(classNum, {0.4});
-	obbD.setDeviceType(OnnxLoader::CPU);
+	obbD.setDeviceType(DeviceType::CPU);
 	obbD.loadModel(modelPath);
 	
 	cv::Mat src=cv::imread(imgPath);
 	auto res=obbD.run({src});
 
 	showObbDetectRes({src}, res);
+}
+
+
+void testSlice(){
+	const char* imgPath="test/t4x4.jpg";	//2448*2048
+	const char* modelPath="model/dynseg.onnx";
+	const int classNum=2;
+
+	cv::Size srcSize(2448, 2048);
+	cv::Size sliceSize(1600, 1600);
+	constexpr int dx=2448-1600;
+	constexpr int dy=2048-1600;
+
+	cv::Mat srcMat=cv::imread(imgPath);
+	if(srcMat.size()!=srcSize){
+		log_error("图片尺寸与预设尺寸不符");
+		return;
+	}
+
+	Yolov8OnnxSegmenter segmenter(classNum);
+	segmenter.setDynamicInputSize(cv::Size(640, 640));
+	segmenter.loadModel(modelPath);
+
+	std::vector<cv::Mat> mats;
+	mats.push_back(srcMat(cv::Rect(cv::Point(0,0), sliceSize)).clone());
+	mats.push_back(srcMat(cv::Rect(cv::Point(0,dy), sliceSize)).clone());
+	mats.push_back(srcMat(cv::Rect(cv::Point(dx,0), sliceSize)).clone());
+	mats.push_back(srcMat(cv::Rect(cv::Point(dx,dy), sliceSize)).clone());
+
+	auto res=segmenter.run(mats);
+
+	showSegmentRes(mats, res);
+}
+
+void testdiff(){
+	const char* imgPath="testdiff/20261202_093531_922_033.png";
+	
+	const char* modelPath="testdiff/best.onnx";
+	const int cNum=12;
+
+	Yolov8OnnxSegmenter ser(cNum);
+	ser.setDynamicInputSize(cv::Size(640,640));
+	ser.setDeviceType(dp::DeviceType::CPU);
+	ser.loadModel(modelPath);
+
+	cv::Mat mat=cv::imread(imgPath);
+
+	auto res=ser.run({mat});
+
+	showSegmentRes({mat}, res);
 }
 
 int main()
@@ -376,7 +432,11 @@ int main()
 
 	//compareDynAndSta();
 
-	testOBB();
+	//testOBB();
+
+	//testSlice();
+
+	//testdiff();
 
 	cv::waitKey();
 

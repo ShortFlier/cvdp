@@ -1,4 +1,5 @@
 #include "yolov8.h"
+#include "yolov8parser.h"
 
 #include <cmath>
 #include <stdexcept>

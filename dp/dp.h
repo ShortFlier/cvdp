@@ -2,7 +2,7 @@
 
 #include <opencv2/opencv.hpp>
 
-#include "log.h"
+#include "dplog.h"
 #include "result.h"
 
 
@@ -14,7 +14,7 @@
         exe;                                                                   \
         auto __end = std::chrono::high_resolution_clock::now();               \
         auto __duration = std::chrono::duration_cast<std::chrono::microseconds>(__end - __start).count(); \
-        log_fun("{0}耗时：{1}ms", str, __duration / 1000.0); \
+        log_fun(str, "耗时：", __duration / 1000.0, "ms"); \
     } while(0)
 
 
@@ -216,7 +216,7 @@ class _DPBase:nocopy{
 		void setClassNum(int classNum) {
 			_classNum = classNum;
 
-			log_info("DP类别数：{0}", _classNum);
+			log_info("DP类别数：", _classNum);
 		}
 
 		void setScoreThreshs(const std::vector<float>& threshs) {
@@ -227,20 +227,20 @@ class _DPBase:nocopy{
 				_scoreThreshs.push_back(DP_DEFAULT_SCORE_THRESHOLD);
 			}
 
-			log_debug("DP分数阈值：{0}", fmt::join(_scoreThreshs, ", "));
+			log_debug("DP分数阈值：", detail::joinLogValues(_scoreThreshs, ","));
 		}
 
 		//为动态输入指定输入大小
 		void setDynamicInputSize(const cv::Size& size){
 			_dynamicInputSize=size;
 
-			log_info("指定动态输入宽高：( {0} , {1} )", _dynamicInputSize.width, _dynamicInputSize.height);
+			log_info("指定动态输入宽高：( ", _dynamicInputSize.width, " , ", _dynamicInputSize.height, " )");
 		}
 
 		//加载模型
 		void loadModel(const char* path, const char* cfg=nullptr) {
 
-			log_info("DP加载模型: {0}", path);
+			log_info("DP加载模型: ", path);
 
 			_modelLoader.load(path, cfg);
 
@@ -248,14 +248,14 @@ class _DPBase:nocopy{
 			_modelLoader.getSize(_inputTensorInfos, _outputTensorInfos);
 
 			
-			log_info("模型输入数：{0}: ", _inputTensorInfos.size());
+			log_info("模型输入数：", _inputTensorInfos.size(), ": ");
 			for (size_t i = 0; i < _inputTensorInfos.size(); ++i) {
-				log_info("输入{0}，{1}: [{2}]", i, _inputTensorInfos[i].name, fmt::join(_inputTensorInfos[i].shape, ","));
+				log_info("输入", i, "，", _inputTensorInfos[i].name, ": ", detail::joinLogValues(_inputTensorInfos[i].shape, ","));
 			}
 			
-			log_info("模型输出数：{0}: ", _outputTensorInfos.size());
+			log_info("模型输出数：", _outputTensorInfos.size(), ": ");
 			for (size_t i = 0; i < _outputTensorInfos.size(); ++i) {
-				log_info("输出{0}，{1}: [{2}]", i, _outputTensorInfos[i].name, fmt::join(_outputTensorInfos[i].shape, ","));
+				log_info("输出", i, "，", _outputTensorInfos[i].name, ": ", detail::joinLogValues(_outputTensorInfos[i].shape, ","));
 			}
 		}
 
@@ -272,7 +272,7 @@ class _DPBase:nocopy{
 				ELAPSED("DP图像预处理", inputDatas = _preprocessor(srcMats, _inputTensorInfos, _dynamicInputSize, parseImpl), log_debug);
 
 				for (size_t i = 0; i < inputDatas.size(); ++i) {
-					log_debug("DP图像预处理, 输入张量{0}, {1}: [{2}]", i, inputDatas[i].info.name, fmt::join(inputDatas[i].info.shape, ","));
+					log_debug("DP图像预处理, 输入张量", i, "，", inputDatas[i].info.name, ": ", detail::joinLogValues(inputDatas[i].info.shape, ","));
 				}
 
 				//运行
@@ -281,7 +281,7 @@ class _DPBase:nocopy{
 				ELAPSED("DP模型推理", resTensor = _runner(_modelLoader.get(), inputDatas), log_debug);
 
 				for (size_t i = 0; i < resTensor.size(); ++i) {
-					log_debug("DP模型推理, 输出张量{0}, {1}: [{2}]", i, resTensor[i].info.name, fmt::join(resTensor[i].info.shape, ","));
+					log_debug("DP模型推理, 输出张量", i, "，", resTensor[i].info.name, ": ", detail::joinLogValues(resTensor[i].info.shape, ","));
 				}
 
 				//解析结果

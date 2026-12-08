@@ -1,6 +1,6 @@
 #include "onnx.h"
 
-#include "log.h"
+#include "dplog.h"
 
 NAMESPACE_DP_BEGIN
 
@@ -9,7 +9,7 @@ namespace detail {
 	bool TryAppendCudaExecutionProvider(Ort::SessionOptions& sessionOptions, int deviceId) {
 		auto api = Ort::GetApi();
 		if (api.SessionOptionsAppendExecutionProvider_CUDA == nullptr) {
-			log_error("当前onnxruntime不支持CUDA执行提供器接口");
+			log_warn("当前onnxruntime不支持CUDA执行提供器接口");
 			return false;
 		}
 
@@ -21,12 +21,12 @@ namespace detail {
 		OrtStatus* status = api.SessionOptionsAppendExecutionProvider_CUDA(sessionOptions, &cuda_options);
 		if (status != nullptr) {
 			auto api = Ort::GetApi();
-			log_error("onnx设置CUDA失败：{0}", api.GetErrorMessage(status));
+			log_warn("onnx设置CUDA失败：", api.GetErrorMessage(status));
 			api.ReleaseStatus(status);
 			return false;
 		}
 
-		log_info("Onnx推理模式: CUDA，参数: deviceId={0}", deviceId);
+		log_info("Onnx推理模式: CUDA，参数: deviceId=", deviceId);
 
 		return true;
 	}
@@ -34,7 +34,7 @@ namespace detail {
 	bool TryAppendOpenVINOExecutionProvider(Ort::SessionOptions& sessionOptions, int threads, int num_streams) {
 		auto api = Ort::GetApi();
 		if (api.SessionOptionsAppendExecutionProvider_OpenVINO == nullptr) {
-			log_error("当前onnxruntime不支持OpenVINO执行提供器接口");
+			log_warn("当前onnxruntime不支持OpenVINO执行提供器接口");
 			return false;
 		}
 
@@ -50,11 +50,11 @@ namespace detail {
 		try {
 			sessionOptions.AppendExecutionProvider_OpenVINO_V2(options);
 		} catch (const std::exception& e) {
-			log_error("onnx设置OpenVINO V2失败：{0}", e.what());
+			log_warn("onnx设置OpenVINO V2失败：", e.what());
 			return false;
 		}
 
-		log_info("Onnx推理模式: OpenVINO，参数: threads={0}, num_streams={1}", threads, num_streams);
+		log_info("Onnx推理模式: OpenVINO，参数: threads=", threads, ", num_streams=", num_streams);
 
 		return true;
 	}
@@ -74,7 +74,7 @@ namespace detail {
 			sessionOptions.SetInterOpNumThreads(interConcurrency);
 		}
 
-		log_info("Onnx推理模式: CPU, 参数: intraConcurrency={0}, interConcurrency={1}", intraConcurrency, interConcurrency);
+		log_info("Onnx推理模式: CPU, 参数: intraConcurrency=", intraConcurrency, ", interConcurrency=", interConcurrency);
 
 	}
 }

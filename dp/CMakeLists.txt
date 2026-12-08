@@ -10,7 +10,7 @@ add_library(dp STATIC
     yolov8.h        yolov8.cpp
     yolov8parser.h
     onnx.h  onnx.cpp
+    dplog.h     dplog.cpp
 )
 
 target_include_directories(dp PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(dp PUBLIC log)

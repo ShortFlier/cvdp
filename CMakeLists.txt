@@ -23,10 +23,6 @@ set(OPENCV_WORLD_LIB
     $<$<NOT:$<CONFIG:Debug>>:opencv_world480.lib>
 )
 
-# spdlog
-find_package(spdlog CONFIG REQUIRED
-    HINTS "D:/gw/clib/spdlog/spdlog-1.15.1/bulid/install/lib/cmake/spdlog")
-
 # onnxruntime c++ CPU
 # set(ONNX_DLL_DIR "D:/gw/clib/onnxruntime-win-x64-gpu-1.24.1/lib")
 # include_directories("D:\\gw\\clib\\onnxruntime-win-x64-gpu-1.24.1\\include")
@@ -38,46 +34,66 @@ include_directories("D:/gw/clib/onnxruntime-win-x64-gpu-1.18.0/include")
 link_directories(${ONNX_DLL_DIR})
 
 project("dpdetect")
-set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-add_subdirectory(log)
 add_subdirectory(dp)
 
-add_executable(dpdetect
-    demo.cpp
-)
+option(BUILD_DEMO "Build the spdlog-based demo" ON)
+if(BUILD_DEMO)
+    find_package(spdlog CONFIG REQUIRED
+        HINTS "D:\\gw\\clib\\spdlog\\spdlog-1.15.1\\bulid\\install\\lib\\cmake\\spdlog")
+    add_subdirectory(log)
 
+    add_executable(dpdetect demo.cpp)
+    target_link_libraries(dpdetect PRIVATE
+        dp
+        log
+        ${OPENCV_WORLD_LIB}
+        onnxruntime.lib
+        onnxruntime_providers_shared.lib
+    )
 
-target_include_directories(dpdetect PRIVATE
-    ${CMAKE_SOURCE_DIR}/dp
-    ${CMAKE_SOURCE_DIR}/log
-)
-
-target_link_libraries(dpdetect PRIVATE
-    dp
-    ${OPENCV_WORLD_LIB}
-    onnxruntime.lib
-    onnxruntime_providers_shared.lib
-)
-
-#target_compile_definitions(dpdetect PUBLIC SPDLOG_ACTIVE_LEVEL=SPDLOG_LEVEL_DEBUG)
-
-# 拷贝dll到exe文件目录
-add_custom_command(TARGET dpdetect POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different
-        "${ONNX_DLL_DIR}/onnxruntime.dll"
-        "$<TARGET_FILE_DIR:dpdetect>/"
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different
-        "${ONNX_DLL_DIR}/onnxruntime_providers_shared.dll"
-        "$<TARGET_FILE_DIR:dpdetect>/"
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different
-    "${ONNX_DLL_DIR}/onnxruntime_providers_cuda.dll"
-    "$<TARGET_FILE_DIR:dpdetect>/"
-    COMMENT "Copying ONNX Runtime DLLs to output directory..."
-)
+    # 拷贝dll到exe文件目录
+    add_custom_command(TARGET dpdetect POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${ONNX_DLL_DIR}/onnxruntime.dll"
+            "$<TARGET_FILE_DIR:dpdetect>/"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${ONNX_DLL_DIR}/onnxruntime_providers_shared.dll"
+            "$<TARGET_FILE_DIR:dpdetect>/"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${ONNX_DLL_DIR}/onnxruntime_providers_cuda.dll"
+            "$<TARGET_FILE_DIR:dpdetect>/"
+        COMMENT "Copying ONNX Runtime DLLs to output directory..."
+    )
+endif()
 
 if(BUILD_TESTING)
+    if(BUILD_DEMO)
+        add_executable(spdlog_adapter_test tests/spdlog_adapter_test.cpp)
+        target_link_libraries(spdlog_adapter_test PRIVATE dp log)
+        add_test(NAME spdlog_adapter_test COMMAND spdlog_adapter_test)
+    endif()
+
+    add_executable(dplog_test tests/dplog_test.cpp)
+    target_link_libraries(dplog_test PRIVATE dp)
+    add_test(NAME dplog_test COMMAND dplog_test)
+
+    foreach(standard 11 14 17)
+        add_executable(dplog_cpp${standard}_test tests/dplog_legacy_test.cpp dp/dplog.cpp)
+        target_include_directories(dplog_cpp${standard}_test PRIVATE ${CMAKE_SOURCE_DIR}/dp)
+        set_target_properties(dplog_cpp${standard}_test PROPERTIES
+            CXX_STANDARD ${standard} CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+        add_test(NAME dplog_cpp${standard}_test COMMAND dplog_cpp${standard}_test)
+    endforeach()
+
+    add_executable(dplog_cpp20_test tests/dplog_test.cpp dp/dplog.cpp)
+    target_include_directories(dplog_cpp20_test PRIVATE ${CMAKE_SOURCE_DIR}/dp)
+    set_target_properties(dplog_cpp20_test PROPERTIES
+        CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+    add_test(NAME dplog_cpp20_test COMMAND dplog_cpp20_test)
+
     add_executable(result_array_test tests/result_array_test.cpp)
     target_link_libraries(result_array_test PRIVATE dp ${OPENCV_WORLD_LIB} onnxruntime.lib)
     add_test(NAME result_array_test COMMAND result_array_test)

@@ -2,9 +2,11 @@
 #include "yolov8parser.h"
 #include "onnx.h"
 
+#include "dplog.h"
 #include "log.h"
 
 #include <windows.h>
+#include <iomanip>
 #include <random>
 #include <algorithm>
 #include <numeric>
@@ -25,7 +27,7 @@ cv::Scalar_<uchar> randomColor(int seed) {
 /// 绘制检测结果
 void showDetectRes(const std::vector<cv::Mat>& img, const DetectResArray& resArr) {
 
-	log_info("detect result batch: {0}", resArr.size());
+	log_info("detect result batch: ", resArr.size());
 	for(int i=0; i<img.size(); ++i){
 		std::string windowName = "det_batch_" + std::to_string(i);
 		
@@ -50,7 +52,7 @@ void showDetectRes(const std::vector<cv::Mat>& img, const DetectResArray& resArr
 
 /// 绘制旋转框检测结果
 void showObbDetectRes(const std::vector<cv::Mat>& img, const OBBResArray& resArr) {
-	log_info("obb detect result batch: {0}", resArr.size());
+	log_info("obb detect result batch: ", resArr.size());
 	for (int i = 0; i < img.size(); ++i) {
 		std::string windowName = "obb_batch_" + std::to_string(i);
 		cv::Mat resImg = img[i].clone();
@@ -124,8 +126,8 @@ void elapsedTime(Dp& dp, const std::vector<cv::Mat>& imgs, int iterations) {
 	max = *std::max_element(mses.begin(), mses.end());
 	min = *std::min_element(mses.begin(), mses.end());
 	avg = std::accumulate(mses.begin(), mses.end(), 0) / mses.size();
-	log_debug("Elapsed times (ms): {}", fmt::join(mses, ", "));
-	log_info("Elapsed time: max = {} ms, min = {} ms, avg = {} ms", max, min, avg);
+	log_debug("Elapsed times (ms): ", dp::detail::joinLogValues(mses, ", "));
+	log_info("Elapsed time: max = ", max, " ms, min = ", min, " ms, avg = ", avg, " ms");
 }
 
 //const char* imgPath="test/wtest.png";
@@ -260,14 +262,14 @@ void compareDynAndSta(){
 	for (const auto& imagePath : imagePaths) {
 		cv::Mat image = cv::imread(imagePath, cv::IMREAD_COLOR);
 		if (image.empty()) {
-			log_warn("无法读取图片，跳过：{}", imagePath);
+			log_warn("无法读取图片，跳过：", imagePath);
 			continue;
 		}
 		imgs.push_back(std::move(image));
 	}
 
 	if (imgs.empty()) {
-		log_error("目录中没有可用于对比的图片：{}", imgDir);
+		log_error("目录中没有可用于对比的图片：", imgDir);
 		return;
 	}
 
@@ -312,14 +314,14 @@ void compareDynAndSta(){
 	const double dynamicAverageMs = dynamicElapsedMs / measureRuns;
 
 	//打印时间对比
-	log_info("图片数量：{}，测量次数：{}", imgs.size(), measureRuns);
-	log_info("静态模型单张输入：总耗时 {:.3f} ms，平均每批 {:.3f} ms",
-		staticElapsedMs, staticAverageMs);
-	log_info("动态模型批量输入：总耗时 {:.3f} ms，平均每批 {:.3f} ms",
-		dynamicElapsedMs, dynamicAverageMs);
+	log_info("图片数量：", imgs.size(), "，测量次数：", measureRuns);
+	log_info("静态模型单张输入：总耗时 ", std::fixed, std::setprecision(3),
+		staticElapsedMs, " ms，平均每批 ", staticAverageMs, " ms");
+	log_info("动态模型批量输入：总耗时 ", std::fixed, std::setprecision(3),
+		dynamicElapsedMs, " ms，平均每批 ", dynamicAverageMs, " ms");
 	if (dynamicElapsedMs > 0.0) {
-		log_info("动态批量相对静态逐张加速：{:.2f}x",
-			staticElapsedMs / dynamicElapsedMs);
+		log_info("动态批量相对静态逐张加速：", std::fixed, std::setprecision(2),
+			staticElapsedMs / dynamicElapsedMs, "x");
 	}
 }
 
@@ -346,7 +348,7 @@ void test(){
 	std::vector<Tensor> inputDatas = segmenter._preprocessor({mat}, segmenter._inputTensorInfos, size, parseImpl);
 	auto __end = std::chrono::high_resolution_clock::now();
 	auto __duration = std::chrono::duration_cast<std::chrono::microseconds>(__end - __start).count();
-    log_info("单独预处理耗时：{0}ms", __duration / 1000.0); 
+    log_info("单独预处理耗时：", __duration / 1000.0, "ms");
 
 	segmenter.run({mat});
 }
@@ -422,22 +424,29 @@ int main()
 
 	logInit(Log_Level::debug);
 
-	//test();
+	dp::setLogLevel(dp::Debug);
+	dp::setDebugLogger(spdlogDebug);
+	dp::setInfoLogger(spdlogInfo);
+	dp::setWarnLogger(spdlogWarn);
+	dp::setErrorLogger(spdlogError);
 
-	//testDetectorCPU();
-	//testSegmenterCPU();
-	//testDetectorCUDA();
-	//testSegmenterCUDA();
-	//testSegmenterOpenVINO();
+	// test();
 
-	//compareDynAndSta();
+	// testDetectorCPU();
+	// testSegmenterCPU();
+	// testDetectorCUDA();
+	// testSegmenterCUDA();
+	// testSegmenterOpenVINO();
 
-	//testOBB();
+	// compareDynAndSta();
 
-	//testSlice();
+	// testOBB();
 
-	//testdiff();
+	// testSlice();
 
+	// testdiff();
+
+	log_info("程序结束....");
 	cv::waitKey();
 
 	return 0;

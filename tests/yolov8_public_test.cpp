@@ -1,4 +1,5 @@
 #include "yolov8.h"
+#include "dplog.h"
 
 #ifdef ORT_API_VERSION
 #error "The public YOLOv8 header must not include ONNX Runtime headers"
@@ -10,6 +11,13 @@
 #include <stdexcept>
 #include <type_traits>
 #include <utility>
+
+namespace {
+std::string infoMessage;
+std::string debugMessage;
+void captureInfo(const std::string& message) { infoMessage = message; }
+void captureDebug(const std::string& message) { debugMessage = message; }
+}
 
 template<typename Detector, typename Result>
 void checkPublicInterface() {
@@ -41,6 +49,18 @@ void checkPublicInterface() {
 }
 
 int main() {
+	dp::setInfoLogger(captureInfo);
+	dp::setDebugLogger(captureDebug);
+	dp::Yolov8OnnxDetector detector(3, { 0.25f });
+	if (infoMessage != "DP类别数：3") {
+		throw std::runtime_error("detector did not use configured logger");
+	}
+	if (debugMessage != "DP分数阈值：(0.25,0.5,0.5)") {
+		throw std::runtime_error("detector did not format thresholds for the logger");
+	}
+	dp::setInfoLogger(nullptr);
+	dp::setDebugLogger(nullptr);
+
 	checkPublicInterface<dp::Yolov8OnnxDetector, dp::DetectResArray>();
 	checkPublicInterface<dp::Yolov8OnnxOBBDetector, dp::OBBResArray>();
 	checkPublicInterface<dp::Yolov8OnnxSegmenter, dp::SegmentResArray>();

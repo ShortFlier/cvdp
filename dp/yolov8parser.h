@@ -60,14 +60,14 @@ private:
 						  MakeBox makeBox) const {
 		candidates.clear();
 		if (output.info.shape.size() != 3) {
-			log_error("YOLOv8预测信息张量维度应为3, 当前为{0}", output.info.shape.size());
+			log_error("YOLOv8预测信息张量维度应为3, 当前为", output.info.shape.size());
 			return false;
 		}
 
 		const int predictedClassNum = static_cast<int>(output.info.shape[1]) - 4 - extraChannels;
 		if (predictedClassNum != classNum) {
-			log_error("YOLOv8模型类别数与传入类别数不一致: 模型为{0}, 传入为{1}",
-				predictedClassNum, classNum);
+			log_error("YOLOv8模型类别数与传入类别数不一致: 模型为",
+				predictedClassNum, ", 传入为", classNum);
 			return false;
 		}
 
@@ -169,13 +169,13 @@ public:
 						 int classNum,
 						 const std::vector<float>& scoreThresholds) {
 		if (outputs.size() != 1) {
-			log_error("Yolov8DetectLetterBoxResultParser接受输出张量数量应为1, 当前为{0}", outputs.size());
+			log_error("Yolov8DetectLetterBoxResultParser接受输出张量数量应为1, 当前为", outputs.size());
 			return DetectResArray();
 		}
 
 		const auto& output = outputs[0];
 		if (output.info.shape.size() != 3) {
-			log_error("YOLOv8预测信息张量维度应为3, 当前为{0}", output.info.shape.size());
+			log_error("YOLOv8预测信息张量维度应为3, 当前为", output.info.shape.size());
 			return DetectResArray();
 		}
 
@@ -225,18 +225,18 @@ public:
 						  int classNum,
 						  const std::vector<float>& scoreThresholds) {
 		if (outputs.size() != 2) {
-			log_error("Yolov8SegmentLetterBoxResultParser接受输出张量数量应为2, 当前为{0}", outputs.size());
+			log_error("Yolov8SegmentLetterBoxResultParser接受输出张量数量应为2, 当前为", outputs.size());
 			return SegmentResArray();
 		}
 
 		const auto& detections = outputs[0];
 		const auto& protos = outputs[1];
 		if (detections.info.shape.size() != 3) {
-			log_error("YOLOv8预测信息张量维度应为3, 当前为{0}", detections.info.shape.size());
+			log_error("YOLOv8预测信息张量维度应为3, 当前为", detections.info.shape.size());
 			return SegmentResArray();
 		}
 		if (protos.info.shape.size() != 4) {
-			log_error("YOLOv8原型掩膜张量维度应为4, 当前为{0}", protos.info.shape.size());
+			log_error("YOLOv8原型掩膜张量维度应为4, 当前为", protos.info.shape.size());
 			return SegmentResArray();
 		}
 

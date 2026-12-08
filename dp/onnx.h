@@ -4,7 +4,7 @@
 
 #include "dputility.h"
 
-#include "log.h"
+#include "dplog.h"
 
 #include "dp.h"
 

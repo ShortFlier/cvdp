@@ -1,11 +1,5 @@
 #include "log.h"
 #include <spdlog/sinks/stdout_color_sinks.h>
-#include <spdlog/sinks/basic_file_sink.h>
-#include <filesystem>
-#include <chrono>
-#include <iomanip>
-#include <sstream>
-
 
 void logInit(Log_Level level) {
     auto console_sink = std::make_shared<spdlog::sinks::stdout_color_sink_mt>();
@@ -15,3 +9,8 @@ void logInit(Log_Level level) {
     logger->set_level(level);
     spdlog::set_default_logger(logger);
 }
+
+void spdlogDebug(const std::string& msg) { spdlog::debug("{}", msg); }
+void spdlogInfo(const std::string& msg) { spdlog::info("{}", msg); }
+void spdlogWarn(const std::string& msg) { spdlog::warn("{}", msg); }
+void spdlogError(const std::string& msg) { spdlog::error("{}", msg); }

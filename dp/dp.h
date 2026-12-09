@@ -205,6 +205,7 @@ class _DPBase:nocopy{
 		cv::Size _dynamicInputSize=cv::Size(0,0);
 
 	public:
+		_DPBase(){}
 
 		//传入的分数阈值为空，设置为默认的DP_DEFAULT_SCORE_THRESHOLD
 		//传入的分数阈值数量不足classNum，使用默认值补全

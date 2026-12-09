@@ -32,6 +32,7 @@ OnnxLoader::DeviceType toOnnxDevice(DeviceType device) {
 #define DEFINE_YOLOV8_CLASS(Class, Pipeline, Result) \
 	class Class::Impl { \
 	public: \
+		Impl(){} \
 		Impl(int classNum, const std::vector<float>& thresholds) : pipeline(classNum, thresholds) {} \
 		Pipeline pipeline; \
 	}; \

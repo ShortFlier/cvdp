@@ -1,10 +1,12 @@
 #pragma once
 
 #include "dpcom.h"
+#include "result.h"
 
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
+#include <utility>
 
 #define DP_DEFAULT_IOU_THRESHOLD 0.4f
 #define DP_DEFAULT_MASK_THRESHOLD 0.6f
@@ -12,20 +14,17 @@
 NAMESPACE_DP_BEGIN
 
 struct BoxCandidate {
-	cv::Rect box;
-	float score;
+	DetectRes result;
 	int predictionIndex;
 };
 
 struct BoxCandidateGroup {
-	cv::Rect box;
-	float score;
+	DetectRes result;
 	std::vector<BoxCandidate> members;
 };
 
 struct RotatedBoxCandidate {
-	cv::RotatedRect box;
-	float score;
+	OBBRes result;
 	int predictionIndex;
 };
 
@@ -36,19 +35,19 @@ public:
 										   float iouThreshold) const {
 		std::vector<int> order;
 		for (size_t i = 0; i < candidates.size(); ++i) {
-			if (candidates[i].score > scoreThreshold) {
+			if (candidates[i].result.score > scoreThreshold) {
 				order.push_back(static_cast<int>(i));
 			}
 		}
 		std::stable_sort(order.begin(), order.end(), [&candidates](int lhs, int rhs) {
-			return candidates[lhs].score > candidates[rhs].score;
+			return candidates[lhs].result.score > candidates[rhs].result.score;
 		});
 
 		std::vector<RotatedBoxCandidate> selected;
 		for (int index : order) {
 			bool suppressed = false;
 			for (const auto& kept : selected) {
-				if (intersectionOverUnion(candidates[index].box, kept.box) > iouThreshold) {
+				if (intersectionOverUnion(candidates[index].result.box, kept.result.box) > iouThreshold) {
 					suppressed = true;
 					break;
 				}
@@ -94,8 +93,8 @@ public:
 		scores.reserve(candidates.size());
 
 		for (const auto& candidate : candidates) {
-			boxes.push_back(candidate.box);
-			scores.push_back(candidate.score);
+			boxes.push_back(candidate.result.box);
+			scores.push_back(candidate.result.score);
 		}
 
 		std::vector<int> indices;
@@ -105,7 +104,7 @@ public:
 		groups.reserve(indices.size());
 		for (int index : indices) {
 			const auto& candidate = candidates[index];
-			groups.push_back({ candidate.box, candidate.score, { candidate } });
+			groups.push_back({ candidate.result, { candidate } });
 		}
 		return groups;
 	}
@@ -121,14 +120,14 @@ public:
 		std::vector<int> order;
 		order.reserve(candidates.size());
 		for (size_t i = 0; i < candidates.size(); ++i) {
-			if (candidates[i].score >= scoreThreshold) {
+			if (candidates[i].result.score >= scoreThreshold) {
 				order.push_back(static_cast<int>(i));
 			}
 		}
 
 		std::stable_sort(order.begin(), order.end(), [&candidates](int lhs, int rhs) {
-			if (candidates[lhs].score != candidates[rhs].score) {
-				return candidates[lhs].score > candidates[rhs].score;
+			if (candidates[lhs].result.score != candidates[rhs].result.score) {
+				return candidates[lhs].result.score > candidates[rhs].result.score;
 			}
 			return candidates[lhs].predictionIndex < candidates[rhs].predictionIndex;
 		});
@@ -148,13 +147,15 @@ public:
 				if (grouped[candidateIndex]) {
 					continue;
 				}
-				if (intersectionOverUnion(candidates[seedIndex].box, candidates[candidateIndex].box) > iouThreshold) {
+				if (intersectionOverUnion(
+					candidates[seedIndex].result.box, candidates[candidateIndex].result.box) > iouThreshold) {
 					members.push_back(candidates[candidateIndex]);
 					grouped[candidateIndex] = true;
 				}
 			}
 
-			groups.push_back({ weightedBox(members), candidates[seedIndex].score, std::move(members) });
+			groups.push_back({
+				{ weightedBox(members), candidates[seedIndex].result.score }, std::move(members) });
 		}
 
 		return groups;
@@ -176,21 +177,21 @@ private:
 		double height = 0.0;
 
 		for (const auto& member : members) {
-			const double weight = std::max(static_cast<double>(member.score), 0.0);
+			const double weight = std::max(static_cast<double>(member.result.score), 0.0);
 			totalWeight += weight;
-			x += member.box.x * weight;
-			y += member.box.y * weight;
-			width += member.box.width * weight;
-			height += member.box.height * weight;
+			x += member.result.box.x * weight;
+			y += member.result.box.y * weight;
+			width += member.result.box.width * weight;
+			height += member.result.box.height * weight;
 		}
 
 		if (totalWeight == 0.0) {
 			totalWeight = static_cast<double>(members.size());
 			for (const auto& member : members) {
-				x += member.box.x;
-				y += member.box.y;
-				width += member.box.width;
-				height += member.box.height;
+				x += member.result.box.x;
+				y += member.result.box.y;
+				width += member.result.box.width;
+				height += member.result.box.height;
 			}
 		}
 
@@ -202,15 +203,10 @@ private:
 	}
 };
 
-struct BoxMat {
-	cv::Rect box;
-	cv::Mat mat;
-};
-
 //掩膜合并
 class OrMatPolicy {
 public:
-	bool apply(const std::vector<BoxMat>& inputs, BoxMat& result) const {
+	bool apply(const std::vector<SegmentRes>& inputs, SegmentRes& result) const {
 		if (inputs.empty()) {
 			result = {};
 			return false;
@@ -218,10 +214,10 @@ public:
 
 		cv::Rect unionBox;
 		for (const auto& input : inputs) {
-			if (input.mat.empty()
-				|| input.mat.type() != CV_8UC1
+			if (input.mask.empty()
+				|| input.mask.type() != CV_8UC1
 				|| input.box.empty()
-				|| input.mat.size() != input.box.size()) {
+				|| input.mask.size() != input.box.size()) {
 				result = {};
 				return false;
 			}
@@ -236,9 +232,9 @@ public:
 				input.box.width,
 				input.box.height);
 			cv::Mat region = merged(destination);
-			cv::bitwise_or(region, input.mat, region);
+			cv::bitwise_or(region, input.mask, region);
 		}
-		result = { unionBox, std::move(merged) };
+		result = { unionBox, 0.0f, std::move(merged) };
 		return true;
 	}
 };

@@ -6,6 +6,7 @@
 
 #include "policy.h"
 
+#include <utility>
 
 NAMESPACE_DP_BEGIN
 
@@ -79,7 +80,7 @@ private:
 			const float cy = *output.tensor.ptr<float>(batchIndex, 1, predictionIndex);
 			const float width = *output.tensor.ptr<float>(batchIndex, 2, predictionIndex);
 			const float height = *output.tensor.ptr<float>(batchIndex, 3, predictionIndex);
-			decltype(Candidate::box) box;
+			decltype(std::declval<Candidate>().result.box) box;
 			if (!makeBox(cx, cy, width, height, predictionIndex, box)) {
 				continue;
 			}
@@ -87,7 +88,7 @@ private:
 			for (int classIndex = 0; classIndex < classNum; ++classIndex) {
 				const float score = *output.tensor.ptr<float>(batchIndex, 4 + classIndex, predictionIndex);
 				if (score >= scoreThresholds[classIndex]) {
-					candidates[classIndex].push_back({ box, score, predictionIndex });
+					candidates[classIndex].push_back({ { box, score }, predictionIndex });
 				}
 			}
 		}
@@ -144,12 +145,12 @@ public:
 					? iouThresholds[classIndex] : DP_DEFAULT_IOU_THRESHOLD;
 				const auto selected = nms.apply(candidates[classIndex], scoreThresholds[classIndex], iouThreshold);
 				for (const auto& candidate : selected) {
-					cv::RotatedRect box = candidate.box;
+					cv::RotatedRect box = candidate.result.box;
 					box.center.x = static_cast<float>((box.center.x - params[2]) / params[0]);
 					box.center.y = static_cast<float>((box.center.y - params[3]) / params[1]);
 					box.size.width = static_cast<float>(box.size.width / params[0]);
 					box.size.height = static_cast<float>(box.size.height / params[1]);
-					classResults[classIndex].push_back({ box, candidate.score });
+					classResults[classIndex].push_back({ box, candidate.result.score });
 				}
 			}
 			results[batchIndex] = std::move(classResults);
@@ -203,7 +204,7 @@ public:
 
 				for (const auto& group : groups) {
 					classResults[classIndex].push_back({
-						letterboxParseImpl[batchIndex].enRect(group.box), group.score });
+						letterboxParseImpl[batchIndex].enRect(group.result.box), group.result.score });
 				}
 			}
 
@@ -294,23 +295,24 @@ public:
 
 				for (int classIndex = 0; classIndex < classNum; ++classIndex) {
 					for (const auto& group : groupsByClass[classIndex]) {
-						const cv::Rect groupBox = letterbox.enRect(group.box);
+						const cv::Rect groupBox = letterbox.enRect(group.result.box);
 						if (groupBox.empty()) {
 							continue;
 						}
 
-						std::vector<BoxMat> memberMasks;
+						std::vector<SegmentRes> memberMasks;
 						memberMasks.reserve(group.members.size());
 						for (const auto& member : group.members) {
-							const cv::Rect memberBox = letterbox.enRect(member.box);
+							const cv::Rect memberBox = letterbox.enRect(member.result.box);
 							if (memberBox.empty()) {
 								continue;
 							}
 
-							BoxMat mask = decodeRawMask(
+							SegmentRes mask = decodeRawMask(
 								detections,
 								batchIndex,
 								member.predictionIndex,
+								member.result.score,
 								classNum,
 								predictionInfo,
 								maskProtos,
@@ -327,24 +329,24 @@ public:
 							continue;
 						}
 
-						BoxMat rawMask;
+						SegmentRes rawMask;
 						if (!orMatPolicy.apply(memberMasks, rawMask)) {
 							log_error("NMM原型掩膜合并失败：成员掩膜类型或尺寸不一致");
 							return SegmentResArray();
 						}
 
-						BoxMat finalMask = decodeMask(
+						SegmentRes finalMask = decodeMask(
 							rawMask,
 							maskHeight,
 							maskWidth,
 							inputSize,
 							letterbox);
-						if (finalMask.mat.empty() || finalMask.box.empty()) {
+						if (finalMask.mask.empty() || finalMask.box.empty()) {
 							continue;
 						}
 
 						classResults[classIndex].push_back({
-							finalMask.box, group.score, std::move(finalMask.mat) });
+							finalMask.box, group.result.score, std::move(finalMask.mask) });
 					}
 				}
 			}
@@ -358,9 +360,10 @@ public:
 	std::vector<float> iouThresholds;
 
 private:
-	static BoxMat decodeRawMask(const Tensor& detections,
+	static SegmentRes decodeRawMask(const Tensor& detections,
 								 int batchIndex,
 								 int predictionIndex,
+								 float score,
 								 int classNum,
 								 int predictionInfo,
 								 const cv::Mat& maskProtos,
@@ -424,11 +427,11 @@ private:
 		probabilities = 1.0 / (1.0 + probabilities);
 		cv::Mat rawMask;
 		probabilities.convertTo(rawMask, CV_8UC1, 255);
-		return { cv::Rect(rangeX, rangeY, rangeWidth, rangeHeight), std::move(rawMask) };
+		return { cv::Rect(rangeX, rangeY, rangeWidth, rangeHeight), score, std::move(rawMask) };
 	}
 
 	template<typename _LetterBox>
-	static BoxMat decodeMask(const BoxMat& rawMask,
+	static SegmentRes decodeMask(const SegmentRes& rawMask,
 							  int maskHeight,
 							  int maskWidth,
 							  const cv::Size& inputSize,
@@ -440,8 +443,8 @@ private:
 		}
 
 		cv::Mat originalMask;
-		cv::resize(rawMask.mat, originalMask, originalBox.size(), 0, 0, cv::INTER_LINEAR);
-		return { originalBox, std::move(originalMask) };
+		cv::resize(rawMask.mask, originalMask, originalBox.size(), 0, 0, cv::INTER_LINEAR);
+		return { originalBox, rawMask.score, std::move(originalMask) };
 	}
 };
 

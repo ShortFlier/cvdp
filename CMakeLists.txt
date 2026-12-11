@@ -106,4 +106,18 @@ if(BUILD_TESTING)
             "$<TARGET_FILE_DIR:yolov8_public_test>/"
     )
     add_test(NAME yolov8_public_test COMMAND yolov8_public_test)
+
+    add_executable(yolov8_segment_concurrency_test tests/yolov8_segment_concurrency_test.cpp)
+    target_link_libraries(yolov8_segment_concurrency_test PRIVATE dp ${OPENCV_WORLD_LIB} onnxruntime.lib)
+    add_custom_command(TARGET yolov8_segment_concurrency_test POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${ONNX_DLL_DIR}/onnxruntime.dll"
+            "$<TARGET_FILE_DIR:yolov8_segment_concurrency_test>/"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${ONNX_DLL_DIR}/onnxruntime_providers_shared.dll"
+            "$<TARGET_FILE_DIR:yolov8_segment_concurrency_test>/"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${ONNX_DLL_DIR}/onnxruntime_providers_cuda.dll"
+            "$<TARGET_FILE_DIR:yolov8_segment_concurrency_test>/"
+    )
 endif()

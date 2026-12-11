@@ -106,10 +106,10 @@ void testRotatedNms() {
 		return cv::RotatedRect(cv::Point2f(10, 10), cv::Size2f(width, height), angle);
 	};
 	const std::vector<dp::RotatedBoxCandidate> candidates{
-		{ box(10, 2, 0), 0.9f, 0 },
-		{ box(10, 2, 0), 0.8f, 1 },
-		{ box(10, 2, 90), 0.7f, 2 },
-		{ box(2, 1, 0), 0.6f, 3 }
+		{ { box(10, 2, 0), 0.9f }, 0 },
+		{ { box(10, 2, 0), 0.8f }, 1 },
+		{ { box(10, 2, 90), 0.7f }, 2 },
+		{ { box(2, 1, 0), 0.6f }, 3 }
 	};
 	dp::RotatedNmsPolicy nms;
 	const auto selected = nms.apply(candidates, 0.5f, 0.4f);
@@ -120,8 +120,8 @@ void testRotatedNms() {
 	check(nms.apply(candidates, 0.9f, 0.4f).empty());
 	check(nms.apply(candidates, 0.5f, 0.05f).size() == 1);
 	const std::vector<dp::RotatedBoxCandidate> partial{
-		{ box(10, 2, 0), 0.9f, 0 },
-		{ box(10, 2, 45), 0.8f, 1 }
+		{ { box(10, 2, 0), 0.9f }, 0 },
+		{ { box(10, 2, 45), 0.8f }, 1 }
 	};
 	check(nms.apply(partial, 0.5f, 0.1f).size() == 1);
 	check(nms.apply(partial, 0.5f, 0.3f).size() == 2);

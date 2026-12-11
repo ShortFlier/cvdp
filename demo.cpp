@@ -401,14 +401,16 @@ void testSlice(){
 }
 
 void testdiff(){
-	const char* imgPath="testdiff/20261202_093531_922_033.png";
+	const char* imgPath="testdiff/20261202_093410_457_006.png";
 	
 	const char* modelPath="testdiff/best.onnx";
 	const int cNum=12;
 
-	Yolov8OnnxSegmenter ser(cNum);
+	Yolov8OnnxNmmSegmenter ser(cNum);
+	//Yolov8OnnxSegmenter ser(cNum);
 	ser.setDynamicInputSize(cv::Size(640,640));
 	ser.setDeviceType(dp::DeviceType::CPU);
+	ser.setIouThreshold(std::vector<float>(cNum,0.2));
 	ser.loadModel(modelPath);
 
 	cv::Mat mat=cv::imread(imgPath);
@@ -444,7 +446,7 @@ int main()
 
 	// testSlice();
 
-	// testdiff();
+	testdiff();
 
 	log_info("程序结束....");
 	cv::waitKey();

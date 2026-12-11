@@ -197,7 +197,6 @@ private:
 	cv::Scalar _fillColor = cv::Scalar(114, 114, 114);
 	bool _swapRB = true;
 
-	LetterBoxParseImpl<LetterBoxT> _letterBoxs;
 public:
 	void setScaleFactor(float scalefactor) {
 		_scalefactor = scalefactor;
@@ -229,7 +228,7 @@ public:
 		tensor.info=inputSize[index];
 		
 		//创建对应LetterBox实例
-		_letterBoxs.resize(srcMats.size());
+		LetterBoxParseImpl<LetterBoxT> _letterBoxs((srcMats.size()));
 
 		//使用LetterBox缩放指定尺寸
 		std::vector<cv::Mat> letterBoxMats;

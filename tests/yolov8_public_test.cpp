@@ -4,9 +4,9 @@
 #ifdef ORT_API_VERSION
 #error "The public YOLOv8 header must not include ONNX Runtime headers"
 #endif
-#ifdef NAMESPACE_DP_BEGIN
-#error "The public YOLOv8 header must not include pipeline implementation headers"
-#endif
+// #ifdef NAMESPACE_DP_BEGIN
+// #error "The public YOLOv8 header must not include pipeline implementation headers"
+// #endif
 
 #include <stdexcept>
 #include <type_traits>

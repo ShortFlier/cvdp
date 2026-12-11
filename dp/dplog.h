@@ -4,7 +4,9 @@
 #include <string>
 #include <utility>
 
-namespace dp {
+#include "dpcom.h"
+
+NAMESPACE_DP_BEGIN
 
     enum LogLevel { Debug = 0, Info = 1, Warn = 2, Error = 3 };
 
@@ -79,4 +81,4 @@ namespace dp {
         }
     }
 
-}
+NAMESPACE_DP_END

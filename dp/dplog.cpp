@@ -4,7 +4,9 @@
 #include <mutex>
 #include <stdexcept>
 
-namespace dp {
+NAMESPACE_DP_BEGIN
+
+
 namespace {
 
 void consoleLog(std::ostream& stream, const char* level, const std::string& msg) {
@@ -50,4 +52,4 @@ void log_info(const std::string& msg) { if (logLevel <= Info) infoLogger(msg); }
 void log_warn(const std::string& msg) { if (logLevel <= Warn) warnLogger(msg); }
 void log_error(const std::string& msg) { if (logLevel <= Error) errorLogger(msg); }
 
-}
+NAMESPACE_DP_END

@@ -2,9 +2,10 @@
 
 #include <opencv2/opencv.hpp>
 
+
+#include "dpcom.h"
 #include "dplog.h"
 #include "result.h"
-
 
 #include <chrono>
 
@@ -17,9 +18,6 @@
         log_fun(str, "耗时：", __duration / 1000.0, "ms"); \
     } while(0)
 
-
-#define NAMESPACE_DP_BEGIN namespace dp{
-#define NAMESPACE_DP_END };
 
 NAMESPACE_DP_BEGIN
 
@@ -156,7 +154,6 @@ public:
 
 };
 
-#define DP_DEFAULT_SCORE_THRESHOLD 0.5
 
 /*
 	深度学习检测模型功能类

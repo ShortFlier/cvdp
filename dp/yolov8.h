@@ -5,7 +5,7 @@
 #include <memory>
 #include <vector>
 
-namespace dp {
+NAMESPACE_DP_BEGIN
 
 /// ONNX Runtime 推理设备；默认使用 NV_CUDA。
 enum class DeviceType { CPU, NV_CUDA, OpenVINO_CPU };
@@ -220,4 +220,4 @@ private:
 	std::unique_ptr<Impl> impl_;
 };
 
-}
+NAMESPACE_DP_END

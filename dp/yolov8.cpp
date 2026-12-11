@@ -5,7 +5,9 @@
 
 #include <stdexcept>
 
-namespace dp {
+NAMESPACE_DP_BEGIN
+
+
 namespace {
 
 using Box = LetterBox<true, false, false, 32, true>;
@@ -67,4 +69,4 @@ DEFINE_YOLOV8_CLASS(Yolov8OnnxNmmSegmenter, NmmSegmentPipeline, SegmentResArray)
 
 #undef DEFINE_YOLOV8_CLASS
 
-}
+NAMESPACE_DP_END

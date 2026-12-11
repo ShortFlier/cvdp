@@ -3,7 +3,9 @@
 #include <opencv2/core.hpp>
 #include <vector>
 
-namespace dp {
+#include "dpcom.h"
+
+NAMESPACE_DP_BEGIN
 
 struct OBBRes {
 	cv::RotatedRect box;
@@ -65,4 +67,4 @@ using DetectResArray = ResultArray<DetectRes>;
 using SegmentResArray = ResultArray<SegmentRes>;
 using OBBResArray = ResultArray<OBBRes>;
 
-}
+NAMESPACE_DP_END

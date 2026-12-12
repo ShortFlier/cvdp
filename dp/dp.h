@@ -225,7 +225,7 @@ class _DPBase:nocopy{
 				_scoreThreshs.push_back(DP_DEFAULT_SCORE_THRESHOLD);
 			}
 
-			log_debug("DP分数阈值：", detail::joinLogValues(_scoreThreshs, ","));
+			log_debug("DP分数阈值：", _scoreThreshs);
 		}
 
 		//为动态输入指定输入大小
@@ -248,12 +248,12 @@ class _DPBase:nocopy{
 			
 			log_info("模型输入数：", _inputTensorInfos.size(), ": ");
 			for (size_t i = 0; i < _inputTensorInfos.size(); ++i) {
-				log_info("输入", i, "，", _inputTensorInfos[i].name, ": ", detail::joinLogValues(_inputTensorInfos[i].shape, ","));
+				log_info("输入", i, "，", _inputTensorInfos[i].name, ": ", _inputTensorInfos[i].shape);
 			}
 			
 			log_info("模型输出数：", _outputTensorInfos.size(), ": ");
 			for (size_t i = 0; i < _outputTensorInfos.size(); ++i) {
-				log_info("输出", i, "，", _outputTensorInfos[i].name, ": ", detail::joinLogValues(_outputTensorInfos[i].shape, ","));
+				log_info("输出", i, "，", _outputTensorInfos[i].name, ": ", _outputTensorInfos[i].shape);
 			}
 		}
 
@@ -270,7 +270,7 @@ class _DPBase:nocopy{
 				ELAPSED("DP图像预处理", inputDatas = _preprocessor(srcMats, _inputTensorInfos, _dynamicInputSize, parseImpl), log_debug);
 
 				for (size_t i = 0; i < inputDatas.size(); ++i) {
-					log_debug("DP图像预处理, 输入张量", i, "，", inputDatas[i].info.name, ": ", detail::joinLogValues(inputDatas[i].info.shape, ","));
+					log_debug("DP图像预处理, 输入张量", i, "，", inputDatas[i].info.name, ": ", inputDatas[i].info.shape);
 				}
 
 				//运行
@@ -279,7 +279,7 @@ class _DPBase:nocopy{
 				ELAPSED("DP模型推理", resTensor = _runner(_modelLoader.get(), inputDatas), log_debug);
 
 				for (size_t i = 0; i < resTensor.size(); ++i) {
-					log_debug("DP模型推理, 输出张量", i, "，", resTensor[i].info.name, ": ", detail::joinLogValues(resTensor[i].info.shape, ","));
+					log_debug("DP模型推理, 输出张量", i, "，", resTensor[i].info.name, ": ", resTensor[i].info.shape);
 				}
 
 				//解析结果

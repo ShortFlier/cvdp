@@ -15,7 +15,7 @@
 `dp` 默认将 debug、info 日志写到 `std::cout`，warn 写到 `std::clog`，
 error 写到 `std::cerr`；默认输出加锁，每条日志带级别前缀。
 可使用 `dp::setLogLevel(dp::Warn)` 设置最低输出级别（包含该级别），
-`dp::getLogLevel()` 获取当前级别；默认是 `dp::Debug`，输出所有级别。
+`dp::getLogLevel()` 获取当前级别；默认是 `dp::Info`。
 被过滤的日志不会拼接消息或调用输出函数，但调用参数仍会被求值。
 可包含 `dplog.h`，分别调用 `dp::setDebugLogger`、`dp::setInfoLogger`、
 `dp::setWarnLogger`、`dp::setErrorLogger` 设置对应级别的输出函数：
@@ -36,7 +36,10 @@ dp::setInfoLogger(myInfoLogger);
 如需更改，必须确保没有其他线程同时设置相关配置、读取日志级别或输出日志。
 自定义输出函数可能被多个线程同时调用，其线程安全及异常处理由调用方负责。
 输出函数应在程序运行期间保持有效。
-日志参数通过 `std::ostream` 顺序拼接，不解析格式占位符；参数须支持流输出。
+日志参数按顺序拼接，不解析格式占位符。支持字符串、数值、
+`vector<int/int64_t/float/double>` 和 `cv::Size`；向量及尺寸输出为
+`(1,2)`，浮点数最多保留六位小数并去掉末尾的零。其他类型（包括流格式控制符）
+输出 `#!unknown!#`；空的 C 字符串指针输出 `(null)`。
 例如 `dp::log_info("类别数：", 3)` 输出 `类别数：3`。
 项目当前的 CMake 构建使用 C++17。
 `dp` 不再需要 spdlog 或原来的 `log` 静态库。

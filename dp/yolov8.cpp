@@ -9,10 +9,9 @@ NAMESPACE_DP_BEGIN
 
 
 namespace {
-
-using Box = LetterBox<true, false, false, 32, true>;
-using Preprocessor = LetterBoxPreprocessor<Box, 0>;
-using ParseImpl = LetterBoxParseImpl<Box>;
+	
+using Preprocessor = LetterBoxPreprocessor;
+using ParseImpl = LetterBoxParseImpl;
 using DetectParser = Yolov8DetectLetterBoxResultParser<ParseImpl, NmsPolicy>;
 using OBBParser = Yolov8OBBLetterBoxResultParser<ParseImpl>;
 using SegmentParser = Yolov8SegmentLetterBoxResultParser<ParseImpl, NmsPolicy>;
@@ -25,7 +24,7 @@ OnnxLoader::DeviceType toOnnxDevice(DeviceType device) {
 	case DeviceType::NV_CUDA: return OnnxLoader::NV_CUDA;
 	case DeviceType::OpenVINO_CPU: return OnnxLoader::OpenVINO_CPU;
 	}
-	throw std::invalid_argument("Invalid ONNX device type");
+	return OnnxLoader::CPU;
 }
 
 }
@@ -48,6 +47,8 @@ OnnxLoader::DeviceType toOnnxDevice(DeviceType device) {
 	void Class::setScaleFactor(float scale) { impl_->pipeline._preprocessor.setScaleFactor(scale); } \
 	void Class::setFillColor(const cv::Scalar& color) { impl_->pipeline._preprocessor.setFillColor(color); } \
 	void Class::setSwapRB(bool swap) { impl_->pipeline._preprocessor.setSwapRB(swap); } \
+	void Class::setLetterBoxParams(bool keepScaleRatio, bool scaleUp, bool centerAnchor) { impl_->pipeline._preprocessor.setLetterBoxParams(keepScaleRatio, scaleUp, centerAnchor); } \
+	void Class::setInputTensorIndex(int index) { impl_->pipeline._preprocessor.setInputTensorIndex(index); } \
 	void Class::setIouThreshold(const std::vector<float>& thresholds) { impl_->pipeline._parser.iouThresholds = thresholds; } \
 	void Class::setClassNum(int classNum) { impl_->pipeline.setClassNum(classNum); } \
 	void Class::setScoreThreshs(const std::vector<float>& thresholds) { impl_->pipeline.setScoreThreshs(thresholds); } \

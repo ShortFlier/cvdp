@@ -36,6 +36,9 @@ void checkPublicInterface() {
 	detector.setScaleFactor(1.0f / 255.0f);
 	detector.setFillColor(cv::Scalar(114, 114, 114));
 	detector.setSwapRB(true);
+	detector.setLetterBoxParams(true, false, true);
+	detector.setInputTensorIndex(-1);
+	detector.setInputTensorIndex(0);
 	detector.setIouThreshold({ 0.4f, 0.4f });
 	detector.setClassNum(2);
 	detector.setScoreThreshs({ 0.3f, 0.4f });
@@ -49,6 +52,7 @@ void checkPublicInterface() {
 }
 
 int main() {
+	dp::setLogLevel(dp::Debug);
 	dp::setInfoLogger(captureInfo);
 	dp::setDebugLogger(captureDebug);
 	dp::Yolov8OnnxDetector detector(3, { 0.25f });

@@ -10,6 +10,7 @@
 #include <random>
 #include <algorithm>
 #include <numeric>
+#include <sstream>
 
 using namespace dp;
 
@@ -314,14 +315,19 @@ void compareDynAndSta(){
 	const double dynamicAverageMs = dynamicElapsedMs / measureRuns;
 
 	//打印时间对比
+	const auto formatTime = [](double value, int precision) {
+		std::ostringstream stream;
+		stream << std::fixed << std::setprecision(precision) << value;
+		return stream.str();
+	};
 	log_info("图片数量：", imgs.size(), "，测量次数：", measureRuns);
-	log_info("静态模型单张输入：总耗时 ", std::fixed, std::setprecision(3),
-		staticElapsedMs, " ms，平均每批 ", staticAverageMs, " ms");
-	log_info("动态模型批量输入：总耗时 ", std::fixed, std::setprecision(3),
-		dynamicElapsedMs, " ms，平均每批 ", dynamicAverageMs, " ms");
+	log_info("静态模型单张输入：总耗时 ", formatTime(staticElapsedMs, 3),
+		" ms，平均每批 ", formatTime(staticAverageMs, 3), " ms");
+	log_info("动态模型批量输入：总耗时 ", formatTime(dynamicElapsedMs, 3),
+		" ms，平均每批 ", formatTime(dynamicAverageMs, 3), " ms");
 	if (dynamicElapsedMs > 0.0) {
-		log_info("动态批量相对静态逐张加速：", std::fixed, std::setprecision(2),
-			staticElapsedMs / dynamicElapsedMs, "x");
+		log_info("动态批量相对静态逐张加速：",
+			formatTime(staticElapsedMs / dynamicElapsedMs, 2), "x");
 	}
 }
 
@@ -334,9 +340,8 @@ void test(){
 
 	cv::Mat mat=cv::imread(imgPath, cv::IMREAD_COLOR);
 
-	using Box = LetterBox<>;
-	using Preprocessor = LetterBoxPreprocessor<Box, 0>;
-	using Parser = Yolov8SegmentLetterBoxResultParser<LetterBoxParseImpl<Box>>;
+	using Preprocessor = LetterBoxPreprocessor;
+	using Parser = Yolov8SegmentLetterBoxResultParser<LetterBoxParseImpl>;
 	DPSegmentor<OnnxLoader, Preprocessor, OnnxRunner, Parser> segmenter(classNum);
 	segmenter._modelLoader.setDeviceType(OnnxLoader::CPU);
 	segmenter.setDynamicInputSize(size);
@@ -432,21 +437,20 @@ int main()
 	dp::setWarnLogger(spdlogWarn);
 	dp::setErrorLogger(spdlogError);
 
-	// test();
+	//test();
 
 	// testDetectorCPU();
 	// testSegmenterCPU();
 	// testDetectorCUDA();
 	// testSegmenterCUDA();
 	// testSegmenterOpenVINO();
+	// testOBB();
 
 	// compareDynAndSta();
 
-	// testOBB();
-
 	// testSlice();
 
-	testdiff();
+	// testdiff();
 
 	log_info("程序结束....");
 	cv::waitKey();

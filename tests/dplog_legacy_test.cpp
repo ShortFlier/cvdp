@@ -14,6 +14,7 @@ void capture(const std::string& message) { messages.push_back(message); }
 }
 
 int main() {
+    dp::setLogLevel(dp::Debug);
     dp::setDebugLogger(capture);
     dp::setInfoLogger(capture);
     dp::setWarnLogger(capture);
@@ -25,10 +26,11 @@ int main() {
     dp::log_warn("message");
     dp::log_error("error ", std::string("detail"), '!');
     dp::log_info("DP总推理", "耗时：", 4308.67, "ms");
-    dp::log_debug("shape: ", dp::detail::joinLogValues(std::vector<int>{1, 2, 3}, ","));
+    dp::log_debug("shape: ", std::vector<int>{1, 2, 3});
+    dp::log_info("vector: ", std::vector<double>{3.14159265, 1234567.25});
     if (messages != std::vector<std::string>{
         "values: 42, 1.5", "literal {}7", "message", "error detail!",
-        "DP总推理耗时：4308.67ms", "shape: (1,2,3)"
+        "DP总推理耗时：4308.67ms", "shape: (1,2,3)", "vector: (3.141593,1234567.25)"
     }) {
         throw std::runtime_error("legacy log concatenation");
     }

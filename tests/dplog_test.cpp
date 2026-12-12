@@ -1,5 +1,8 @@
 #include "dplog.h"
 
+#include <opencv2/core/types.hpp>
+
+#include <cstdint>
 #include <iostream>
 #include <sstream>
 #include <stdexcept>
@@ -7,6 +10,7 @@
 #include <vector>
 
 struct ThrowOnStream {};
+struct Unstreamable {};
 
 std::ostream& operator<<(std::ostream&, const ThrowOnStream&) {
     throw std::runtime_error("filtered log was concatenated");
@@ -34,7 +38,8 @@ void require(bool condition, const char* message) {
 }
 
 int main() {
-    require(dp::getLogLevel() == dp::Debug, "default log level");
+    require(dp::getLogLevel() == dp::Info, "default log level");
+    dp::setLogLevel(dp::Debug);
     std::ostringstream console;
     std::ostringstream warnings;
     std::ostringstream errors;
@@ -65,13 +70,30 @@ int main() {
         "warn:literal {braces}", "error:failure"
     }, "custom output or concatenation");
 
-    require(dp::detail::joinLogValues(std::vector<int>{1, 2, 3}, ",") == "(1,2,3)",
-            "join multiple values");
-    require(dp::detail::joinLogValues(std::vector<int>{1}, ",") == "(1)", "join one value");
-    require(dp::detail::joinLogValues(std::vector<int>{}, ",") == "()", "join empty values");
+    messages.clear();
+    const char* text = "text";
+    char mutableText[] = "mutable";
+    const char* nullText = nullptr;
+    dp::log_debug("strings:", std::string("abc"), ",", text, ",", mutableText, ",", nullText);
+    dp::log_info(std::vector<int>{1, -2}, " ", std::vector<std::int64_t>{1234567890123LL});
+    dp::log_warn(std::vector<float>{1.25f, -0.5f}, " ",
+                 std::vector<double>{3.14159265, 1234567.25, 0.0000004}, " ",
+                 std::vector<int>{});
+    dp::log_error(cv::Size(640, 480), " ", 12.3456789, " ", 1000000.25);
+    dp::log_info(Unstreamable{}, " ", ThrowOnStream{}, " ", std::vector<std::string>{"x"});
+    dp::log_warn("flags:", std::fixed, std::setprecision(3), " ", 3.14159265, " ", char16_t(65));
+    require(messages == std::vector<std::string>{
+        "debug:strings:abc,text,mutable,(null)",
+        "info:(1,-2) (1234567890123)",
+        "warn:(1.25,-0.5) (3.141593,1234567.25,0) ()",
+        "error:(640,480) 12.345679 1000000.25",
+        "info:#!unknown!# #!unknown!# #!unknown!#",
+        "warn:flags:#!unknown!##!unknown!# 3.141593 65"
+    }, "typed log formatting");
+
     messages.clear();
     dp::log_debug("DP模型推理, 输出张量", 0, "，", "output", ": ",
-                  dp::detail::joinLogValues(std::vector<int>{1, 2, 3}, ","));
+                  std::vector<int>{1, 2, 3});
     require(messages == std::vector<std::string>{"debug:DP模型推理, 输出张量0，output: (1,2,3)"},
             "tensor log concatenation");
 

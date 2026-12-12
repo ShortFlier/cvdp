@@ -1,10 +1,16 @@
 #include "dplog.h"
 
+#include <opencv2/core/types.hpp>
+
 #include <iostream>
 #include <mutex>
 #include <stdexcept>
 
 NAMESPACE_DP_BEGIN
+
+void detail::LogFormatter<cv::Size_<int>>::append(std::ostringstream& stream, const cv::Size_<int>& value) {
+    stream << '(' << value.width << ',' << value.height << ')';
+}
 
 
 namespace {
@@ -37,7 +43,6 @@ void setLogLevel(LogLevel level) {
         logLevel = level;
         return;
     }
-    throw std::invalid_argument("Invalid log level");
 }
 
 LogLevel getLogLevel() { return logLevel; }

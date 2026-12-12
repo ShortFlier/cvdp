@@ -66,8 +66,10 @@ void checkItem(const Result& item, const cv::Rect& box, float score) {
 
 template<typename Policy>
 void testParsers() {
-	using ParseImpl = dp::LetterBoxParseImpl<dp::LetterBox<>>;
-	const ParseImpl letterboxes(2, dp::LetterBox<>(cv::Size(16, 16), cv::Size(16, 16)));
+	using ParseImpl = dp::LetterBoxParseImpl;
+	dp::LetterBox box;
+	box.set(cv::Size(16, 16), cv::Size(16, 16), cv::Scalar());
+	ParseImpl letterboxes(2, box);
 	const std::vector<float> thresholds{ 0.5f, 0.5f };
 	dp::Yolov8DetectLetterBoxResultParser<ParseImpl, Policy> detectParser;
 	auto detections = detectParser.parse({ predictions(false) }, letterboxes, 2, thresholds);
@@ -99,6 +101,14 @@ void testParsers() {
 	checkItem(segments.batchClassAt(0, 1).at(0), cv::Rect(11, 3, 2, 2), 0.7f);
 	check(segments.batchClassAt(1, 0).empty());
 	checkItem(segments.batchClassAt(1, 1).at(0), cv::Rect(7, 3, 2, 2), 0.6f);
+
+	letterboxes[0] = dp::LetterBox(true, false, false);
+	letterboxes[0].set(cv::Size(32, 16), cv::Size(16, 16), cv::Scalar());
+	detections = detectParser.parse({ predictions(false) }, letterboxes, 2, thresholds);
+	checkItem(detections.batchClassAt(0, 0)[0], cv::Rect(6, 6, 4, 4), 0.9f);
+	segments = segmentParser.parse({ predictions(true), protos }, letterboxes, 2, thresholds);
+	checkItem(segments.batchClassAt(0, 0)[0], cv::Rect(6, 6, 4, 4), 0.9f);
+	check(segments.batchClassAt(0, 0)[0].mask.size() == cv::Size(4, 4));
 }
 
 void testRotatedNms() {
@@ -128,12 +138,11 @@ void testRotatedNms() {
 }
 
 void testObbParser() {
-	using Box = dp::LetterBox<>;
-	using ParseImpl = dp::LetterBoxParseImpl<Box>;
-	const ParseImpl letterboxes{
-		Box(cv::Size(32, 16), cv::Size(16, 16)),
-		Box(cv::Size(16, 16), cv::Size(16, 16))
-	};
+	using Box = dp::LetterBox;
+	using ParseImpl = dp::LetterBoxParseImpl;
+	ParseImpl letterboxes(2);
+	letterboxes[0].set(cv::Size(32, 16), cv::Size(16, 16), cv::Scalar());
+	letterboxes[1].set(cv::Size(16, 16), cv::Size(16, 16), cv::Scalar());
 	auto tensor = predictions(true);
 	for (int batch = 0; batch < 2; ++batch) {
 		for (int index = 0; index < 3; ++index) {
@@ -172,11 +181,67 @@ void testObbParser() {
 	*tensor.tensor.ptr<float>(0, 3, 0) = 0.0f;
 	check(parser.parse({ tensor }, letterboxes, 2, thresholds).batchClassAt(0, 0).size() == 1);
 
-	using StretchBox = dp::LetterBox<false, true>;
-	using StretchParseImpl = dp::LetterBoxParseImpl<StretchBox>;
-	dp::Yolov8OBBLetterBoxResultParser<StretchParseImpl> stretchParser;
-	const StretchParseImpl stretchBoxes(2, StretchBox(cv::Size(32, 16), cv::Size(16, 16)));
+	dp::Yolov8OBBLetterBoxResultParser<ParseImpl> stretchParser;
+	ParseImpl stretchBoxes(2, Box(false, true, true));
+	for (auto& stretchBox : stretchBoxes) {
+		stretchBox.set(cv::Size(32, 16), cv::Size(16, 16), cv::Scalar());
+	}
 	check(stretchParser.parse({ tensor }, stretchBoxes, 2, thresholds).empty());
+}
+
+void testLetterBoxPreprocessor() {
+	dp::LetterBox largeBox;
+	largeBox.set(cv::Size(1280, 720), cv::Size(640, 640), cv::Scalar());
+	check(largeBox.apply(cv::Mat(720, 1280, CV_8UC3)).size() == cv::Size(640, 640));
+
+	dp::LetterBoxPreprocessor preprocessor;
+	dp::LetterBoxParseImpl boxes;
+	const cv::Mat source(2, 4, CV_8UC3, cv::Scalar::all(255));
+	const std::vector<dp::TensorInfo> inputs{
+		{ "metadata", { 1, 3 } },
+		{ "image", { 1, 3, 7, 7 } },
+		{ "other", { 1, 3, -1, -1 } }
+	};
+	auto tensors = preprocessor.preprocess({ source, source }, inputs, cv::Size(8, 8), boxes);
+	check(tensors.size() == 1 && tensors[0].info.name == "image");
+	check(tensors[0].info.shape == std::vector<int64_t>({ 2, 3, 7, 7 }));
+	check(boxes.size() == 2 && boxes[0].targetSize() == cv::Size(7, 7));
+	check(boxes[0].params() == cv::Vec4d(1, 1, 1, 2));
+	check(boxes[0].enRect(cv::Rect(1, 2, 4, 2)) == cv::Rect(0, 0, 4, 2));
+	check(boxes[0].apply(source).size() == cv::Size(7, 7));
+
+	preprocessor.setInputTensorIndex(2);
+	preprocessor.setLetterBoxParams(true, true, false);
+	tensors = preprocessor.preprocess({ source, source }, inputs, cv::Size(8, 8), boxes);
+	check(tensors[0].info.name == "other");
+	check(tensors[0].info.shape == std::vector<int64_t>({ 2, 3, 8, 8 }));
+	for (const auto& box : boxes) {
+		check(box.params() == cv::Vec4d(2, 2, 0, 0));
+		check(box.enRect(cv::Rect(0, 0, 8, 4)) == cv::Rect(0, 0, 4, 2));
+		check(box.apply(source).at<cv::Vec3b>(0, 0) == cv::Vec3b(255, 255, 255));
+	}
+
+	preprocessor.setLetterBoxParams(false, true, true);
+	preprocessor.preprocess({ source }, inputs, cv::Size(8, 8), boxes);
+	check(boxes[0].params() == cv::Vec4d(2, 4, 0, 0));
+
+	auto expectInvalid = [](auto action) {
+		try {
+			action();
+		} catch (const std::invalid_argument&) {
+			return;
+		}
+		throw std::runtime_error("expected std::invalid_argument");
+	};
+	expectInvalid([&] { preprocessor.setInputTensorIndex(-2); });
+	preprocessor.setInputTensorIndex(0);
+	expectInvalid([&] { preprocessor.preprocess({ source }, inputs, cv::Size(8, 8), boxes); });
+	preprocessor.setInputTensorIndex(3);
+	expectInvalid([&] { preprocessor.preprocess({ source }, inputs, cv::Size(8, 8), boxes); });
+	preprocessor.setInputTensorIndex(-1);
+	expectInvalid([&] { preprocessor.preprocess({ source }, { inputs[0] }, cv::Size(8, 8), boxes); });
+	preprocessor.setInputTensorIndex(2);
+	expectInvalid([&] { preprocessor.preprocess({ source }, inputs, cv::Size(), boxes); });
 }
 
 }
@@ -192,4 +257,5 @@ int main() {
 	testParsers<dp::NmmPolicy>();
 	testRotatedNms();
 	testObbParser();
+	testLetterBoxPreprocessor();
 }

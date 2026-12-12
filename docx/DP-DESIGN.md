@@ -66,9 +66,9 @@ flowchart LR
 
 ### 4.2 LetterBox 预处理
 
-`LetterBox` 负责缩放图像并填充到网络输入尺寸，同时保存 `[ratio_x, ratio_y, pad_x, pad_y]`，供解析器把坐标映射回原图。预处理参数通过模板参数固定，确保预处理器和解析器使用同一配置。
+`LetterBox` 负责缩放图像并填充到指定尺寸，同时保存 `[ratio_x, ratio_y, pad_x, pad_y]`，供解析器把坐标映射回原图。构造时设置保持宽高比、允许放大和居中对齐；预处理器将配置复制到每张图像对应的实例，解析器使用这些实例反算坐标。输出不自动按 stride 对齐，调用方需选择模型支持的输入尺寸。
 
-当前公开 YOLOv8 流水线的配置为：保持宽高比、不放大、不开启自动形状、stride 为 32、居中填充，并使用模型的第 0 个输入。`LetterBoxPreprocessor` 默认填充色为 `(114, 114, 114)`、缩放因子为 `1/255`、交换 R/B 通道；转换后的图像由 OpenCV `blobFromImages` 组装成批量张量。
+公开 YOLOv8 流水线默认保持宽高比、不放大、居中填充，可通过 `setLetterBoxParma` 调整；OBB 解析仅支持等比例缩放。`setInputTensorIndex` 默认值为 -1，自动选择第一个四维输入，也可显式设置输入索引；预处理器仅生成一个输入张量，不提供完整的多输入模型支持。`LetterBoxPreprocessor` 默认填充色为 `(114, 114, 114)`、缩放因子为 `1/255`、交换 R/B 通道；转换后的图像由 OpenCV `blobFromImages` 组装成批量张量。
 
 对于动态尺寸输入，预处理器使用 `setDynamicInputSize` 指定的正宽高作为目标尺寸。固定输入尺寸则优先读取模型输入张量的空间维度。
 

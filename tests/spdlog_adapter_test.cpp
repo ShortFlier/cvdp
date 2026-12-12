@@ -10,6 +10,7 @@
 #include <string>
 
 int main() {
+    dp::setLogLevel(dp::Debug);
     logInit(Log_Level::debug);
     if (spdlog::default_logger()->level() != Log_Level::debug) {
         throw std::runtime_error("initial log level");
